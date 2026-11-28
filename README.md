@@ -124,3 +124,13 @@ aisstream.io (live AIS) ──────┘   (pg_cron schedules)             
   row-level security allows read-only access). Deploy on Vercel with **Root Directory = `web`**.
 - Monitoring: table `sync_runs` (one row per sync, with message).
 - Free-tier caveat: Supabase may pause free projects after a period of inactivity; restore it from the dashboard.
+
+## Simulator data (hosted)
+- **Cruise calls:** Port of Barcelona open data, any day since 2024. Presets: busiest 2025 day, a typical day, a low season day.
+- **Weather:** hourly temperature at the port, Open-Meteo archive (table `weather_hourly`).
+- **Grid:** daily CO2 intensity of the Spanish peninsular grid and hourly spot prices, Red Electrica REData (`grid_daily`, `price_hourly`).
+- **Ships:** `ships_ref` (GT, year built, shore power equipped). Filled from the port ship register when the portal is online.
+  The team can add confirmed equipped ships by hand in the Supabase table editor: set `ops_ready = true` and `source`.
+  Without a GT value, GT is estimated from length: GT = 0.00251 x L^3.1 (fit on 20 cruise ships, median error about 12%).
+- **Scenarios:** Today (one point at Terminal H), Port plan 2030 (five fixed points, terminals assumed), Our proposal 2028
+  (central converter, any berth). Assumptions are listed at the top of the script in `web/simulator.html`.

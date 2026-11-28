@@ -111,3 +111,13 @@ begin
 end $$;
 create trigger port_calls_flags before insert or update on public.port_calls
   for each row execute function public.set_port_call_flags();
+
+-- Reference data for the simulator (loaded by the ref-sync function, daily at 05:17 UTC)
+create table public.weather_hourly (ts timestamptz primary key, temp_c real);                    -- Open-Meteo
+create table public.grid_daily (day date primary key, generation_mwh real, co2_t real, intensity_t_mwh real); -- Red Electrica
+create table public.price_hourly (ts timestamptz primary key, spot_eur_mwh real, pvpc_eur_mwh real); -- Red Electrica
+create table public.ships_ref (imo bigint primary key, ship text, gt int, built int, ops_ready boolean, source text, updated_at timestamptz default now());
+-- (row level security: public read on all four, same as above)
+create view public.cruise_days with (security_invoker = true) as
+select (eta at time zone 'Europe/Madrid')::date as day, count(*) as calls, round(sum(hours_at_berth)::numeric, 1) as berth_hours
+from public.port_calls where is_cruise and dataset like 'arrivals_%' group by 1;

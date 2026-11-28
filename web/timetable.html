@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Timetable – Port de Barcelona shore power (student prototype)</title>
+<title>Timetable, Port de Barcelona shore power (student prototype)</title>
 <link rel="icon" href="/assets/port-barcelona.svg">
 <link rel="stylesheet" href="/common.css">
 <style>
@@ -51,12 +51,12 @@
     <a href="/timetable" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>Timetable</a>
     <a href="/simulator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="t-full">Shore power simulator</span><span class="t-short">Simulator</span></a>
   </nav>
-  <span class="proto" title="Student project · Esade MiBA, Business in Society. Not an official Port de Barcelona website.">Student prototype</span>
+  <span class="proto" title="Student project for Esade MiBA, Business in Society. Not an official Port de Barcelona website.">Student prototype</span>
 </header>
 
 <div class="subbar">
-  <h1>Port calls · next 7 days</h1>
-  <span class="desc">Port of Barcelona open data, refreshed hourly · times in Barcelona time</span>
+  <h1>Port calls, next 7 days</h1>
+  <span class="desc">Port of Barcelona open data, refreshed hourly. Times are Barcelona time.</span>
   <div class="right">
     <div class="seg" id="seg"><button data-f="cruise" class="on">Cruise ships</button><button data-f="all">All ships</button></div>
     <span class="live" id="live"><i></i><span id="src">Loading…</span></span>
@@ -67,8 +67,8 @@
   <div class="kpis enter" id="kpis"></div>
   <div class="card">
     <table>
-      <thead><tr><th>Ship</th><th>Terminal · berth</th><th class="hide-m">From → to</th><th>Arrival</th><th>Departure</th><th class="num">Stay</th><th class="num">Delay</th><th class="hide-m">Status</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+      <thead><tr><th>Ship</th><th>Terminal</th><th class="hide-m">From</th><th class="hide-m">To</th><th>Arrival</th><th>Departure</th><th class="num">Stay</th><th class="num">Delay</th><th class="hide-m">Status</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
     </table>
   </div>
 </main>
@@ -80,10 +80,10 @@ const sb = supabase.createClient(PORTBCN.url, PORTBCN.key);
 let calls = [], delays = {}, filter = "cruise";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const tz = {timeZone: "Europe/Madrid"};
-const t = d => d ? new Date(d).toLocaleTimeString("en-GB", {...tz, hour:"2-digit", minute:"2-digit"}) : "–";
+const t = d => d ? new Date(d).toLocaleTimeString("en-GB", {...tz, hour:"2-digit", minute:"2-digit"}) : "";
 const dayKey = d => new Date(d).toLocaleDateString("en-GB", {...tz, weekday:"long", day:"numeric", month:"long"});
 const title = s => String(s ?? "").toLowerCase().replace(/(^|[\s\-/(])\p{L}/gu, c => c.toUpperCase());
-const terminal = c => c.terminal_name ? title(c.terminal_name.replace("ADOSSAT/", "Adossat · ").replace("BARCELONA/", "")) : (c.terminal || "–");
+const terminal = c => c.terminal_name ? title(c.terminal_name.replace("ADOSSAT/", "Adossat, ").replace("BARCELONA/", "")) : (c.terminal || "");
 
 function render(){
   const list = calls.filter(c => filter === "all" || c.is_cruise);
@@ -104,24 +104,24 @@ function render(){
     if (d !== cur) {
       cur = d;
       const n = list.filter(x => dayKey(x.eta) === d).length;
-      html += `<tr class="day"><td colspan="8">${d}<span>${n} ${n === 1 ? "call" : "calls"}</span></td></tr>`;
+      html += `<tr class="day"><td colspan="9">${d}<span>${n} ${n === 1 ? "call" : "calls"}</span></td></tr>`;
     }
     const dm = delays[c.call_id]?.arrival_delay_min;
-    const delay = dm == null ? `<span class="s">–</span>` : Math.abs(dm) <= 15 ? `<span class="s">on time</span>`
+    const delay = dm == null ? "" : Math.abs(dm) <= 15 ? `<span class="s">on time</span>`
       : `<span class="${dm > 0 ? "late" : "early"}">${dm > 0 ? "+" : ""}${Math.round(dm)} min</span>`;
     const live = atBerth(c);
     const etdDay = c.etd && dayKey(c.etd) !== d ? `<div class="s">${new Date(c.etd).toLocaleDateString("en-GB", {...tz, weekday:"short", day:"numeric"})}</div>` : "";
     html += `<tr class="${live ? "now" : ""}">
-      <td><b>${esc(c.ship)}</b><div class="s">${esc(c.operator || c.agent || "")}${c.length_m ? " · " + Math.round(c.length_m) + " m" : ""}${filter === "all" && c.ship_type ? " · " + esc(c.ship_type) : ""}</div></td>
-      <td>${esc(terminal(c))}<div class="s">berth ${esc(c.berth || "–")}</div></td>
-      <td class="hide-m">${esc(title(c.from_port_name) || "–")} <span class="s">→</span> ${esc(title(c.to_port_name) || "–")}</td>
+      <td><b>${esc(c.ship)}</b><div class="s">${esc(c.operator || c.agent || "")}${c.length_m ? ", " + Math.round(c.length_m) + " m" : ""}${filter === "all" && c.ship_type ? ", " + esc(c.ship_type) : ""}</div></td>
+      <td>${esc(terminal(c))}${c.berth ? `<div class="s">Berth ${esc(c.berth)}</div>` : ""}</td>
+      <td class="hide-m">${esc(title(c.from_port_name))}</td><td class="hide-m">${esc(title(c.to_port_name))}</td>
       <td class="time">${t(c.eta)}</td>
       <td class="time">${t(c.etd)}${etdDay}</td>
-      <td class="num">${c.hours_at_berth != null ? (+c.hours_at_berth).toFixed(1) + " h" : "–"}</td>
+      <td class="num">${c.hours_at_berth != null ? (+c.hours_at_berth).toFixed(1) + " h" : ""}</td>
       <td class="num">${delay}</td>
       <td class="hide-m">${live ? `<span class="tag live">At berth</span>` : `<span class="tag">${esc(c.call_status || "Planned")}</span>`}</td></tr>`;
   });
-  document.getElementById("rows").innerHTML = html || `<tr><td colspan="8" class="empty">No calls in the next 7 days.</td></tr>`;
+  document.getElementById("rows").innerHTML = html || `<tr><td colspan="9" class="empty">No calls in the next 7 days.</td></tr>`;
 }
 
 async function load(){

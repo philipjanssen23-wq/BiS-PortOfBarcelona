@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live map – Port de Barcelona shore power (student prototype)</title>
+<title>Live map, Port de Barcelona shore power (student prototype)</title>
 <link rel="icon" href="/assets/port-barcelona.svg">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/common.css">
@@ -77,12 +77,12 @@
     <a href="/timetable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>Timetable</a>
     <a href="/simulator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="t-full">Shore power simulator</span><span class="t-short">Simulator</span></a>
   </nav>
-  <span class="proto" title="Student project · Esade MiBA, Business in Society. Not an official Port de Barcelona website.">Student prototype</span>
+  <span class="proto" title="Student project for Esade MiBA, Business in Society. Not an official Port de Barcelona website.">Student prototype</span>
 </header>
 
 <div class="subbar">
   <h1>Live ship traffic</h1>
-  <span class="desc">AIS positions within ~25 nm of Barcelona · ships in port, arriving and leaving</span>
+  <span class="desc">AIS positions within about 25 nm of Barcelona: ships in port, arriving and leaving</span>
   <div class="right"><span class="live" id="live"><i></i><span id="src">Connecting…</span></span></div>
 </div>
 
@@ -153,9 +153,9 @@ function icon(s){
 function popup(s){
   const st = STATUS[s.status] || STATUS.passing;
   const facts = [s.sog_kn != null ? `${(+s.sog_kn).toFixed(1)} kn` : null, s.length_m ? `${s.length_m} m` : null,
-                 s.destination ? `→ ${esc(s.destination)}` : null].filter(Boolean).join(" · ");
+                 s.destination ? `to ${esc(s.destination)}` : null].filter(Boolean).join(", ");
   const ago = Math.max(0, Math.round((Date.now() - Date.parse(s.last_seen)) / 60000));
-  const where = s.status === "arriving" && s.eta_min != null ? ` · ETA ${fmtEta(s.eta_min)}` : !["in_port","moving_in_port"].includes(s.status) ? ` · ${s.distance_nm} nm` : "";
+  const where = s.status === "arriving" && s.eta_min != null ? `, ETA ${fmtEta(s.eta_min)}` : !["in_port","moving_in_port"].includes(s.status) ? `, ${s.distance_nm} nm out` : "";
   return `<div class="pp"><b>${esc(s.name || "MMSI " + s.mmsi)}</b><br><span class="tag" style="background:${st.hex}">${st.label}</span>${where}<br>${facts}`
     + (s.imo ? `<br><span class="mut">IMO ${s.imo}</span>` : "") + (s.ais_eta ? `<br><span class="mut">ETA reported by ship: ${esc(s.ais_eta)} UTC</span>` : "")
     + `<br><span class="mut">last report ${ago} min ago</span></div>`;
@@ -184,7 +184,7 @@ function render(){
   const arr = all.filter(s => s.status === "arriving" && s.eta_min != null).sort((a, b) => a.eta_min - b.eta_min)[0];
   const next = document.getElementById("next");
   next.innerHTML = arr ? `<div class="next"><div class="k">Next arrival</div><div class="row"><span class="n">${esc(arr.name || "MMSI " + arr.mmsi)}</span><span class="t">${fmtEta(arr.eta_min)}</span></div>
-    <div class="m">${arr.distance_nm} nm out · ${(+arr.sog_kn).toFixed(1)} kn${arr.length_m ? " · " + arr.length_m + " m" : ""}${arr.destination ? " · → " + esc(arr.destination) : ""}</div></div>` : "";
+    <div class="m">${arr.distance_nm} nm out, ${(+arr.sog_kn).toFixed(1)} kn${arr.length_m ? ", " + arr.length_m + " m" : ""}${arr.destination ? ", heading to " + esc(arr.destination) : ""}</div></div>` : "";
   if (arr) next.firstChild.onclick = () => focus(arr);
 
   const shown = all.filter(s => !hidden.has(s.status))
@@ -205,7 +205,7 @@ function render(){
       list.appendChild(g);
     }
     const facts = [s.sog_kn != null ? `${(+s.sog_kn).toFixed(1)} kn` : null, s.length_m ? `${s.length_m} m` : null,
-                   s.destination ? `→ ${esc(s.destination)}` : null].filter(Boolean).join(" · ");
+                   s.destination ? `to ${esc(s.destination)}` : null].filter(Boolean).join(", ");
     const right = s.status === "arriving" && s.eta_min != null ? `ETA ${fmtEta(s.eta_min)}`
                 : !["in_port","moving_in_port"].includes(s.status) ? `${s.distance_nm} nm` : "";
     const div = document.createElement("div");
@@ -231,7 +231,7 @@ async function load(){
   const t = r ? new Date(r.finished_at) : null;
   const stale = !t || Date.now() - t > 10*60000;
   live.classList.toggle("stale", stale);
-  src.textContent = t ? `${stale ? "Last update" : "Live"} · ${t.toLocaleTimeString("en-GB", {timeZone:"Europe/Madrid", hour:"2-digit", minute:"2-digit"})}` : "Waiting for data";
+  src.textContent = t ? `${stale ? "Last update" : "Live, updated"} ${t.toLocaleTimeString("en-GB", {timeZone:"Europe/Madrid", hour:"2-digit", minute:"2-digit"})}` : "Waiting for data";
   if (r && r.ok === false) { note.hidden = false; note.textContent = `Last AIS sync had a problem: ${r.message}`; }
   else if (!ships.length) { note.hidden = false; note.textContent = "Waiting for the first AIS sync (runs every 2 minutes)…"; }
   else note.hidden = true;
