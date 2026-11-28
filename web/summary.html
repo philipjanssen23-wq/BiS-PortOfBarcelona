@@ -90,33 +90,33 @@
 
 <main>
   <section class="panel">
-    <div class="ph"><h2>Scenario</h2><span class="sub">Same settings as the simulator. Change them there; they are remembered in this browser.</span>
+    <div class="ph"><h2>Scenario used for this summary</h2><span class="sub">Same settings as the simulator. Change them there; they are remembered in this browser.</span>
       <div class="tools"><button class="btn" id="reset" title="Back to the most likely settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button>
       <a class="btn" href="/simulator">Change in simulator</a></div></div>
     <div class="scen" id="scen"></div>
   </section>
 
-  <div class="gtitle">Traffic and coverage</div>
+  <div class="gtitle">How many cruise calls use shore power</div>
   <section class="kpis" id="k1"></section>
-  <div class="gtitle">Pollution avoided at berth</div>
+  <div class="gtitle">Pollution avoided while ships are at berth</div>
   <section class="kpis" id="k2"></section>
-  <div class="gtitle">Money and grid</div>
+  <div class="gtitle">Money and pressure on the grid</div>
   <section class="kpis" id="k3"></section>
 
   <div class="two">
     <section class="panel">
-      <div class="ph"><h2>Energy needed at berth, per month</h2><span class="sub">MWh</span></div>
+      <div class="ph"><h2>Energy ships need at berth, per month</h2><span class="sub">MWh, split into shore power and fuel</span></div>
       <div class="chart"><svg id="chart"></svg></div>
       <div class="legend"><span><i style="background:#1d6fa5"></i>Supplied by shore power</span><span><i style="background:#c9a27a"></i>Still made on board with fuel</span></div>
     </section>
     <section class="panel">
-      <div class="ph"><h2>Why ships stayed on fuel</h2><span class="sub">ship days</span></div>
+      <div class="ph"><h2>Why ships stayed on fuel</h2><span class="sub">number of ship days</span></div>
       <div class="reasons" id="reasons"></div>
     </section>
   </div>
 
   <section class="panel">
-    <div class="ph"><h2>Month by month</h2><span class="sub" id="tsub"></span></div>
+    <div class="ph"><h2>Results month by month</h2><span class="sub" id="tsub"></span></div>
     <div class="tbl-wrap"><table>
       <thead><tr><th>Month</th><th>Cruise calls</th><th>On shore power</th><th>Shore MWh</th><th>Fuel MWh</th><th>CO₂ avoided, t</th><th>NOx avoided, t</th><th>Electricity, €</th><th>Fuel avoided, €</th><th>Peak MW</th><th>Days at grid limit</th></tr></thead>
       <tbody id="tbody"></tbody>

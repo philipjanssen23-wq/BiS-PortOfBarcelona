@@ -86,11 +86,32 @@
   .reset:active{transform:scale(.97)}
   .reset:disabled{opacity:.45;cursor:default}
   @media (hover:hover) and (pointer:fine){.reset:not(:disabled):hover{background:#f4f7fa}}
+  .alloc{grid-column:1/-1}
+  .gantt.big{padding:12px 16px 14px}
+  .legend-inline{display:flex;gap:14px;font-size:11.5px;color:var(--ink2)}
+  .legend-inline i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .legend-inline i.hatch{background:repeating-linear-gradient(135deg,#fbf0dc 0 3px,#e8c58f 3px 5px);border:1px solid #d9a85a}
+  .wx-panel{grid-column:1/-1}
+  .wx{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0}
+  .wx-day{padding:12px 10px 12px;text-align:center;border-right:1px solid var(--line2)}
+  .wx-day:last-child{border-right:0}
+  .wx-day.today{background:linear-gradient(180deg,#eef5fb,#fff)}
+  .wx-day .d{font-size:11.5px;font-weight:650;color:var(--ink2)}
+  .wx-day.today .d{color:var(--navy)}
+  .wx-day .e{font-size:28px;line-height:1.2;margin:4px 0 2px}
+  .wx-day .w{font-size:11px;color:var(--ink3);min-height:15px}
+  .wx-day .t{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:3px}
+  .wx-day .t span{color:var(--ink3);font-weight:500}
+  .wx-day .r{font-size:11px;color:var(--blue);margin-top:2px;min-height:15px}
+  .wx-day .c{display:inline-block;margin-top:6px;font-size:11px;font-weight:600;color:var(--navy);background:var(--blue-l);border-radius:999px;padding:1px 8px}
+  .wx-day .c.none{background:#f1f4f7;color:var(--ink3)}
+  .wx-empty{grid-column:1/-1;padding:16px;color:var(--ink3);font-size:12px}
+  @media (max-width:900px){.wx{grid-template-columns:repeat(4,minmax(0,1fr))}.wx-day:nth-child(4){border-right:0}}
   .gantt{padding:10px 14px 12px}
   svg text{font-family:inherit}
   .legend{display:flex;gap:14px;font-size:11px;color:var(--ink2);padding:0 14px 10px}
   .legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border-radius:2px}
-  .unserved{padding:0 14px 12px;font-size:12px}
+  .unserved{padding:10px 14px 12px;font-size:12px}
   .unserved ul{margin:4px 0 0;padding-left:16px;color:var(--ink2)}
   #tip{position:fixed;pointer-events:none;background:#16222d;color:#fff;font-size:11.5px;padding:8px 10px;border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.25);display:none;z-index:2000;max-width:280px;line-height:1.45}
   .notes{padding:6px 20px 22px;font-size:11.5px;color:var(--ink3);line-height:1.6;max-width:1400px}
@@ -130,8 +151,13 @@
 </div>
 
 <main id="main">
+  <section class="panel wx-panel">
+    <div class="ph"><h2>Weather in Barcelona, today and the next 7 days</h2><span class="sub">Forecast from Open-Meteo. Hotter days mean more air conditioning on board, so ships need more power at berth.</span></div>
+    <div class="wx" id="wx"><div class="wx-empty">Loading the forecast</div></div>
+  </section>
+
   <section class="panel scenario">
-    <div class="ph"><h2>Scenario</h2><span class="sub">What we assume for the simulated year. The day you pick above provides the ship traffic.</span>
+    <div class="ph"><h2>Scenario: what we assume for the simulated year</h2><span class="sub">The day you pick at the top provides the real ship traffic and weather.</span>
       <button class="reset" id="reset" title="Back to the most likely settings: 2028, 4 points, own terminal, 48 MW, 60% equipped"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
     <div class="scn">
       <div class="scn-year">
@@ -180,9 +206,15 @@
 
   <section class="kpis" id="kpis"></section>
 
+  <section class="panel alloc">
+    <div class="ph"><h2>Who is plugged in where</h2><span class="sub" id="ganttSub"></span>
+      <div class="tools legend-inline"><span><i style="background:#1d6fa5"></i>On shore power</span><span><i style="background:#c9d6df"></i>Connecting or disconnecting</span><span><i class="hatch"></i>Could plug in, stays on fuel</span></div></div>
+    <div class="gantt big"><svg id="gantt" width="100%"></svg></div>
+  </section>
+
   <section class="panel calls-panel">
     <div class="ph">
-      <h2>Cruise calls</h2><span class="sub" id="tblsub"></span>
+      <h2>Ships at berth on this day</h2><span class="sub" id="tblsub"></span>
       <div class="tools seg" id="filter">
         <button data-f="all" class="on">All</button><button data-f="ready">Equipped</button><button data-f="fuel">On fuel</button>
       </div>
@@ -191,7 +223,7 @@
       <table>
         <thead><tr>
           <th>Ship and route</th><th>Terminal</th><th>Arrival</th><th>Departure</th><th class="num">Stay</th>
-          <th class="num">Temp</th><th class="num">Demand</th><th class="num">On fuel, per hour</th><th>Shore power</th>
+          <th class="num">Temp</th><th class="num">Power need</th><th class="num">On fuel, per hour</th><th>Shore power</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -200,15 +232,12 @@
 
   <aside class="side">
     <section class="panel">
-      <div class="ph"><h2>Connection schedule</h2><span class="sub" id="ganttSub"></span></div>
-      <div class="gantt"><svg id="gantt" width="100%"></svg></div>
-      <div class="legend"><span><i style="background:#1d6fa5"></i>On shore power</span><span><i style="background:#c9d6df"></i>Connecting or disconnecting</span></div>
-      <div class="unserved" id="unserved"></div>
-    </section>
-
-    <section class="panel">
-      <div class="ph"><h2>Load on the grid</h2><span class="sub">MW, 15 minute steps</span></div>
+      <div class="ph"><h2>Load on the grid through the day</h2><span class="sub">MW. Red line: grid capacity</span></div>
       <div class="gantt"><svg id="load" width="100%"></svg></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>Ships that could plug in but stay on fuel</h2></div>
+      <div class="unserved" id="unserved"></div>
     </section>
   </aside>
 </main>
@@ -297,14 +326,14 @@ function render(){
   const { res, load, lanes, m } = M.simulateDay(data, S);
   const pct = m.calls ? Math.round(m.connected / m.calls * 100) : 0;
   const k = [
-    ["Cruise calls", m.calls, `${m.ready} can plug in, as in ${S.year}`, true],
-    ["Connected", `${m.connected} of ${m.ready}`, "ships that can plug in"],
+    ["Cruise ships at berth", m.calls, `${m.ready} of them can plug in (${S.year} assumption)`, true],
+    ["Ships connected", `${m.connected} of ${m.ready}`, "of the ships that can plug in"],
     ["Calls on shore power", pct + "%", `<span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`],
-    ["Shore power used", m.mwh.toFixed(0) + " MWh", `of ${m.mwhNeed.toFixed(0)} MWh needed at berth`],
+    ["Energy from shore power", m.mwh.toFixed(0) + " MWh", `of ${m.mwhNeed.toFixed(0)} MWh ships need at berth`],
     ["CO₂ avoided", m.co2Avoid.toFixed(1) + " t", `of ${m.co2Base.toFixed(0)} t if all stay on fuel`],
     ["NOx avoided", m.noxAvoid.toFixed(0) + " kg", "local air pollutant"],
-    ["Peak grid load", m.peak.toFixed(1) + " MW", `limit ${S.cap} MW`],
-    ["Energy cost", eur(m.costShore), `vs ${eur(m.costFuel)} on fuel`],
+    ["Highest grid load", m.peak.toFixed(1) + " MW", `grid capacity ${S.cap} MW`],
+    ["Cost of the electricity", eur(m.costShore), `vs ${eur(m.costFuel)} for the same energy from fuel`],
   ];
   $("kpis").innerHTML = k.map(([l, v, s, acc]) => `<div class="kpi${acc ? " accent" : ""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
@@ -331,39 +360,89 @@ function render(){
   document.querySelectorAll("tr.row").forEach(tr => tr.onclick = () => { const id = +tr.dataset.id; selected = selected === id ? null : id; render(); });
 
   drawGantt(res, lanes); drawLoad(load);
-  $("ganttSub").textContent = `${lanes.length} connection points in ${S.year}`;
+  $("ganttSub").textContent = `${lanes.length} connection points in ${S.year}, ${dayLabel(data.day)}. Click a bar to find the ship in the table.`;
   const uns = res.filter(c => c.ready && c.lane === null);
   $("unserved").innerHTML = uns.length
-    ? `<b>Ships that could plug in but stay on fuel (${uns.length})</b><ul>${uns.map(c => `<li>${esc(title(c.ship))}: ${esc(c.reason.charAt(0).toLowerCase() + c.reason.slice(1))}</li>`).join("")}</ul>`
-    : (m.ready ? `<b style="color:var(--green)">Every ship that can plug in is connected.</b>` : "");
+    ? `<b>${uns.length} ${uns.length === 1 ? "ship" : "ships"}</b><ul>${uns.map(c => `<li>${esc(title(c.ship))}: ${esc(c.reason.charAt(0).toLowerCase() + c.reason.slice(1))}</li>`).join("")}</ul>`
+    : (m.ready ? `<b style="color:var(--green)">None. Every ship that can plug in is connected.</b>` : `<span class="muted">No equipped ships on this day.</span>`);
   notes(m.gridCo2);
 }
 function drawGantt(res, lanes){
-  const svg = $("gantt"), W = svg.clientWidth || 460, L = 66, R = 8, rowH = 28, top = 18;
-  const n = Math.max(1, lanes.length);
-  const H = top + n * rowH + 6; svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const svg = $("gantt"), W = svg.clientWidth || 1200, L = 132, R = 10, rowH = 46, top = 24, sepH = 40;
+  const fmtShort = c => `${fmtH(Math.max(0, c.s))} to ${fmtH(Math.min(24, c.e))}, ${(c.kw / 1000).toFixed(1)} MW`;
+  // ships that could plug in but did not: packed into extra rows so nothing overlaps
+  const waiting = res.filter(c => c.ready && c.lane === null).sort((a, b) => a.a - b.a);
+  const wl = [];
+  waiting.forEach(c => { let i = wl.findIndex(l => l.every(u => c.a >= u.b || c.b <= u.a)); if (i < 0) { wl.push([]); i = wl.length - 1; } wl[i].push(c); c.wlane = i; });
+  const nP = Math.max(1, lanes.length), nW = wl.length;
+  const H = top + nP * rowH + (nW ? sepH + nW * rowH : 0) + 8;
+  svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const x = h => L + (W - L - R) * Math.max(0, Math.min(24, h)) / 24;
   let s = "";
-  for (let h = 0; h <= 24; h += 3) s += `<line x1="${x(h)}" x2="${x(h)}" y1="${top - 4}" y2="${H - 4}" stroke="#eef1f4"/><text x="${x(h)}" y="11" font-size="10" fill="#7d8a96" text-anchor="middle">${String(h).padStart(2, "0")}</text>`;
-  for (let i = 0; i < n; i++){
+  for (let h = 0; h <= 24; h += 2) s += `<line x1="${x(h)}" x2="${x(h)}" y1="${top - 6}" y2="${H - 6}" stroke="${h % 6 ? "#f2f4f7" : "#e3e8ee"}"/><text x="${x(h)}" y="13" font-size="10.5" fill="#7d8a96" text-anchor="${h === 0 ? "start" : h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}:00</text>`;
+  for (let i = 0; i < nP; i++){
     const y = top + i * rowH, ln = lanes[i];
-    s += `<rect x="${L}" y="${y + 4}" width="${W - L - R}" height="${rowH - 8}" rx="3" fill="#f8fafb" stroke="#eef1f4"/>`;
-    s += `<text x="0" y="${y + rowH / 2 + 4}" font-size="11.5" fill="#4a5866" font-weight="600">${ln ? "Point " + ln.term : "No points"}</text>`;
+    s += `<rect x="${L}" y="${y + 5}" width="${W - L - R}" height="${rowH - 10}" rx="6" fill="#f8fafb" stroke="#eef1f4"/>`;
+    if (ln) {
+      s += `<text x="4" y="${y + rowH / 2 - 1}" font-size="13" fill="#1b2530" font-weight="700">Point ${ln.term}</text>`;
+      s += `<text x="4" y="${y + rowH / 2 + 14}" font-size="10.5" fill="#7d8a96">${S.layout === "shared" ? "serves any terminal" : "at terminal " + ln.term}</text>`;
+    } else s += `<text x="4" y="${y + rowH / 2 + 4}" font-size="12" fill="#7d8a96">No connection points</text>`;
   }
-    res.filter(c => c.lane !== null).forEach(c => {
-    const y = top + c.lane * rowH + 4, h = rowH - 8, sel = selected === c.id;
-    s += `<rect x="${x(c.a0)}" y="${y}" width="${Math.max(0, x(c.s) - x(c.a0))}" height="${h}" fill="#c9d6df"/>`;
-    s += `<rect x="${x(c.e)}" y="${y}" width="${Math.max(0, x(c.b0) - x(c.e))}" height="${h}" fill="#c9d6df"/>`;
-    s += `<rect class="blk" data-id="${c.id}" x="${x(c.s)}" y="${y}" width="${Math.max(1, x(c.e) - x(c.s))}" height="${h}" rx="2" fill="${sel ? "#0b3a5b" : "#1d6fa5"}"/>`;
-    if (x(c.e) - x(c.s) > 70) s += `<text x="${x(c.s) + 5}" y="${y + h / 2 + 4}" font-size="10.5" fill="#fff" pointer-events="none">${esc(title(c.ship))}</text>`;
+  res.filter(c => c.lane !== null).forEach(c => {
+    const y = top + c.lane * rowH + 5, h = rowH - 10, sel = selected === c.id;
+    s += `<rect x="${x(c.a0)}" y="${y}" width="${Math.max(0, x(c.s) - x(c.a0))}" height="${h}" rx="4" fill="#d5dee6"/>`;
+    s += `<rect x="${x(c.e)}" y="${y}" width="${Math.max(0, x(c.b0) - x(c.e))}" height="${h}" rx="4" fill="#d5dee6"/>`;
+    s += `<rect class="blk" data-id="${c.id}" x="${x(c.s)}" y="${y}" width="${Math.max(2, x(c.e) - x(c.s))}" height="${h}" rx="5" fill="${sel ? "#0b3a5b" : "#1d6fa5"}" style="cursor:pointer"/>`;
+    const w = x(c.e) - x(c.s);
+    if (w > 90) s += `<text x="${x(c.s) + 8}" y="${y + 15}" font-size="12" font-weight="700" fill="#fff" pointer-events="none">${esc(title(c.ship))}${c.moved ? " (moved from " + esc(c.term) + ")" : S.layout === "shared" && c.term !== c.laneTerm ? " (berth " + esc(c.term) + ")" : ""}</text>`;
+    if (w > 150) s += `<text x="${x(c.s) + 8}" y="${y + 29}" font-size="10.5" fill="#d6e6f2" pointer-events="none">${fmtShort(c)}</text>`;
   });
+  if (nW) {
+    const y0 = top + nP * rowH;
+    s += `<line x1="0" x2="${W - R}" y1="${y0 + 12}" y2="${y0 + 12}" stroke="#e3e8ee"/>`;
+    s += `<text x="4" y="${y0 + 30}" font-size="10.5" font-weight="700" fill="#b26a00" letter-spacing=".04em">COULD PLUG IN,</text><text x="4" y="${y0 + 44}" font-size="10.5" font-weight="700" fill="#b26a00" letter-spacing=".04em">STAY ON FUEL</text>`;
+    s += `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fbf0dc"/><rect width="2" height="6" fill="#ecd0a4"/></pattern></defs>`;
+    waiting.forEach(c => {
+      const y = y0 + sepH - 20 + c.wlane * rowH + 5 + 14, h = rowH - 10, w = x(c.b) - x(c.a);
+      s += `<rect class="blk" data-id="${c.id}" x="${x(c.a)}" y="${y}" width="${Math.max(2, w)}" height="${h}" rx="5" fill="url(#hatch)" stroke="#d9a85a" style="cursor:pointer"/>`;
+      if (w > 90) s += `<text x="${x(c.a) + 8}" y="${y + 15}" font-size="12" font-weight="700" fill="#7a4b00" pointer-events="none">${esc(title(c.ship))}</text>`;
+      if (w > 150) s += `<text x="${x(c.a) + 8}" y="${y + 29}" font-size="10.5" fill="#9a6a20" pointer-events="none">terminal ${esc(c.term)}, ${esc(short(c.reason))}</text>`;
+    });
+  }
   svg.innerHTML = s;
   svg.querySelectorAll(".blk").forEach(r => {
     const c = res.find(z => z.id === +r.dataset.id);
-    r.onmousemove = ev => showTip(ev, `<b>${esc(title(c.ship))}</b><br>Terminal ${esc(c.term)}<br>On shore power ${fmtH(Math.max(0, c.s))} to ${fmtH(Math.min(24, c.e))}<br>Demand ${(c.kw / 1000).toFixed(1)} MW`);
+    r.onmousemove = ev => showTip(ev, c.lane !== null
+      ? `<b>${esc(title(c.ship))}</b><br>Point ${c.laneTerm}, berth at terminal ${esc(c.term)}${c.moved ? " (moved)" : ""}<br>At berth ${fmtH(Math.max(0, c.a0))} to ${fmtH(Math.min(24, c.b0))}<br>On shore power ${fmtShort(c)}<br>Avoids ${(c.kw / 1000 * (Math.min(24, c.e) - Math.max(0, c.s)) * A.co2Fuel).toFixed(1)} t CO₂ on fuel`
+      : `<b>${esc(title(c.ship))}</b><br>Terminal ${esc(c.term)}, at berth ${fmtH(c.a)} to ${fmtH(c.b)}<br>Stays on fuel: ${esc(c.reason.toLowerCase())}<br>${(c.kw / 1000).toFixed(1)} MW, ${c.co2h.toFixed(2)} t CO₂ per hour`);
     r.onmouseleave = hideTip;
     r.onclick = () => { selected = selected === c.id ? null : c.id; render(); };
   });
+}
+
+/* ---------- weather forecast: today and next 7 days (Open-Meteo, no key) ---------- */
+const WX = c => c === 0 ? ["☀️", "Sunny"] : c === 1 ? ["🌤️", "Mostly sunny"] : c === 2 ? ["⛅", "Partly cloudy"] : c === 3 ? ["☁️", "Cloudy"]
+  : c === 45 || c === 48 ? ["🌫️", "Fog"] : c >= 51 && c <= 57 ? ["🌦️", "Drizzle"] : c >= 61 && c <= 67 ? ["🌧️", "Rain"]
+  : c >= 71 && c <= 77 ? ["🌨️", "Snow"] : c >= 80 && c <= 82 ? ["🌦️", "Showers"] : c === 85 || c === 86 ? ["🌨️", "Snow showers"] : c >= 95 ? ["⛈️", "Thunderstorm"] : ["🌡️", ""];
+async function loadWeather(){
+  try {
+    const [r, planned] = await Promise.all([
+      fetch("https://api.open-meteo.com/v1/forecast?latitude=41.355&longitude=2.165&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FMadrid&forecast_days=8").then(x => x.json()),
+      sb.from("port_calls").select("eta").eq("dataset", "forecast_7d").eq("is_cruise", true),
+    ]);
+    const perDay = {};
+    (planned.data || []).forEach(c => { const d = new Date(c.eta).toLocaleDateString("en-CA", {timeZone: tz}); perDay[d] = (perDay[d] || 0) + 1; });
+    const D = r.daily;
+    $("wx").innerHTML = D.time.map((d, i) => {
+      const [e, w] = WX(D.weather_code[i]), n = perDay[d] || 0;
+      const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "short", day: "numeric"});
+      const rain = D.precipitation_probability_max[i];
+      return `<div class="wx-day${i === 0 ? " today" : ""}"><div class="d">${label}</div><div class="e" aria-hidden="true">${e}</div><div class="w">${w}</div>
+        <div class="t">${Math.round(D.temperature_2m_max[i])}° <span>${Math.round(D.temperature_2m_min[i])}°</span></div>
+        <div class="r">${rain != null && rain >= 20 ? "💧 " + rain + "% rain" : ""}</div>
+        <span class="c${n ? "" : " none"}" title="Cruise calls planned by the port">${n ? n + (n === 1 ? " cruise call" : " cruise calls") : "no cruise calls"}</span></div>`;
+    }).join("");
+  } catch (e) { $("wx").innerHTML = `<div class="wx-empty">Weather forecast not available right now.</div>`; }
 }
 
 function drawLoad(load){
@@ -420,6 +499,7 @@ let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTime
 (async () => {
   $("date").max = new Date().toISOString().slice(0, 10);
   syncPanel();
+  loadWeather();
   await loadDays();
   let d = null; try { d = new URLSearchParams(location.search).get("day") || localStorage.getItem("portbcn.day"); } catch (e) { /* */ }
   if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { [...$("preset").children].forEach(x => x.classList.remove("on")); await loadDay(d); }

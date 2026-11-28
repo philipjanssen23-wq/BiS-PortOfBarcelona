@@ -20,6 +20,9 @@
   @keyframes rise{from{opacity:0;transform:translateY(6px)}}
   @media (prefers-reduced-motion:reduce){.kpis.enter .kpi{animation:none}}
 
+  .card-h{display:flex;align-items:baseline;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .card-h h2{margin:0;font-size:13.5px;font-weight:650}
+  .card-h span{font-size:11.5px;color:var(--ink3)}
   .card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.04)}
   table{width:100%;border-collapse:collapse;font-size:12.5px}
   th{text-align:left;font-weight:650;color:var(--ink3);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding:10px 12px;border-bottom:1px solid var(--line);background:#fafbfc;position:sticky;top:0;z-index:1}
@@ -66,6 +69,7 @@
 <main>
   <div class="kpis enter" id="kpis"></div>
   <div class="card">
+    <div class="card-h"><h2>Upcoming port calls</h2><span>Planned arrival and departure, terminal and berth, as published by the port</span></div>
     <table>
       <thead><tr><th>Ship</th><th>Terminal</th><th class="hide-m">From</th><th class="hide-m">To</th><th>Arrival</th><th>Departure</th><th class="num">Stay</th><th class="num">Delay</th><th class="hide-m">Status</th></tr></thead>
       <tbody id="rows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
@@ -96,8 +100,8 @@ function render(){
   const hrs = list.reduce((a, c) => a + (c.hours_at_berth || 0), 0);
   const what = filter === "cruise" ? "cruise calls" : "ship calls";
   document.getElementById("kpis").innerHTML = [
-    [list.length, `${what}, next 7 days`, true], [inPort, "at berth right now"],
-    [next24, "arriving in the next 24 h"], [Math.round(hrs).toLocaleString("en-GB") + " h", "time at berth (7 days)"],
+    [list.length, `${what}, next 7 days`, true], [inPort, "ships at berth right now"],
+    [next24, "arriving in the next 24 hours"], [Math.round(hrs).toLocaleString("en-GB") + " h", "hours at berth in the next 7 days"],
   ].map(([v, l, a]) => `<div class="kpi${a ? " accent" : ""}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
 
   let html = "", cur = null;
