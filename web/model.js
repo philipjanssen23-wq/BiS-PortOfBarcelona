@@ -15,21 +15,23 @@
     priceFallback: 70,     // EUR per MWh if the day's price is missing
     minStay: 2,            // hours; FuelEU exempts shorter stays
   };
+  const OPS_LABEL = { fitted: "Fitted, confirmed by the cruise line", likely: "Fitted, by cruise line policy", planned: "Retrofit planned",
+    no: "Not fitted", unknown: "No public information", none: "No public information" };
   const gtFromLength = L => Math.round(0.00251 * Math.pow(L, 3.1));   // fit on 20 cruise ships, median error about 12%
 
   /* ---------- scenarios ---------- */
   const FUTURE_TERMINALS = ["C", "D", "E", "G", "H"];               // Moll Adossat after the reorganisation
   const YEARS = {
-    2028: { points: ["D", "E", "G", "H"], cap: 48, share: 60,
+    2028: { points: ["D", "E", "G", "H"], cap: 48, share: 40,
       note: "Four connection points: H (MSC, the first one), G (new Royal Caribbean terminal) and D, E. The new terminal C opens this year without a point yet." },
     2030: { points: ["C", "D", "E", "G", "H"], cap: 60, share: 100,
       note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped." },
   };
   // most likely settings: what the reset button restores
-  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 48, share: 60, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
+  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 48, share: 40, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
   const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share });
 
-  const KEY = "portbcn.scenario.v1";
+  const KEY = "portbcn.scenario.v2";   // v2: share now applies only to ships without public information
   function loadSettings() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && YEARS[s.year]) return { ...DEFAULTS, ...s }; } catch (e) { /* storage off */ }
     return { ...DEFAULTS, points: [...DEFAULTS.points] };
@@ -66,16 +68,23 @@
       const r = (D.ref && D.ref[c.imo]) || {};
       const gtEst = !r.gt;
       const gt = r.gt || (c.length_m ? gtFromLength(c.length_m) : 50000);
-      let ready, readySrc;
-      if (r.ops_ready != null) { ready = r.ops_ready || S.share >= 100; readySrc = r.source || "confirmed"; }
-      else { ready = (hash(c.imo || c.call_id || i) % 100) < S.share; readySrc = `assumed share ${S.share}%`; }
+      // equipped: researched status per ship (ships_ref), the scenario share only for ships without public information
+      const st = r.ops_status || "none";
+      let ready;
+      if (S.share >= 100) ready = true;                                   // 2030: FuelEU makes shore power mandatory
+      else if (st === "fitted" || st === "likely") ready = true;
+      else if (st === "planned") ready = (r.ops_since || 9999) <= S.year;
+      else if (st === "no") ready = false;
+      else ready = (hash(c.imo || c.call_id || i) % 100) < S.share;
+      const readySrc = OPS_LABEL[st] + (st === "unknown" || st === "none" ? ` (assumed ${S.share}%)` : "");
       const tAt = h => D.temps[Math.max(0, Math.min(23, Math.floor(h)))] ?? 20;
       const hrs = []; for (let h = Math.floor(a); h < Math.ceil(b); h++) hrs.push(tAt(h));
       const avgT = hrs.length ? hrs.reduce((x, y) => x + y, 0) / hrs.length : 20;
       const kwAt = t => gt * A.kwPerGt * (1 + A.tempSlope * Math.max(0, t - 20));
       const kw = kwAt(avgT);
       const term = (c.terminal || "?").toUpperCase();
-      return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, readySrc, avgT, kw, kwAt, tAt, term,
+      return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, readySrc, opsStatus: st, opsNote: r.ops_note || null, opsSource: r.ops_source || null,
+        line: r.line || null, mrvBerth: r.mrv_co2_berth ?? null, mrvYear: r.mrv_year ?? null, avgT, kw, kwAt, tAt, term,
         moved: !FUTURE_TERMINALS.includes(term), arrivesToday: a0 >= 0 && a0 < 24,
         co2h: kw / 1000 * A.co2Fuel, noxh: kw / 1000 * A.noxFuel };
     });
@@ -148,6 +157,6 @@
     return { res, load, lanes, m: metrics(res, load, D, S) };
   }
 
-  window.PBModel = { A, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
+  window.PBModel = { A, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
     gtFromLength, hash, localMidnight, dayLabel, addDays, dayInputs, prepare, allocate, metrics, simulateDay, tz };
 })();

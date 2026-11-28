@@ -61,6 +61,19 @@
   .notes b{color:var(--ink2)}
   #tip{position:fixed;pointer-events:none;background:#16222d;color:#fff;font-size:11.5px;padding:8px 10px;border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.25);display:none;z-index:2000;line-height:1.45}
   @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+  .opsbox{padding:12px 16px 14px}
+  .opsbox .hint{font-size:11.5px;color:var(--ink3);line-height:1.5;margin-top:10px}
+  .opsbox .muted{color:var(--ink3);font-size:12px}
+  .stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#eef1f4;margin:2px 0 10px}
+  .stack i{display:block;height:100%}
+  .orow{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0}
+  .orow .lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .orow b{font-variant-numeric:tabular-nums}
+  .sw{width:10px;height:10px;border-radius:3px;flex:none}
+  .otitle{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7d8a96;margin:12px 0 4px}
+  .big{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.big b{font-size:26px;letter-spacing:-.02em}.big span{font-size:12.5px;color:#4a5662}
+  table.mini{width:100%;border-collapse:collapse;font-size:12px}table.mini th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#7d8a96;text-align:left;padding:4px 0;border-bottom:1px solid var(--line)}
+  table.mini td{padding:4px 0;border-bottom:1px solid #f0f2f5}table.mini .num{text-align:right}
 </style>
 </head>
 <body>
@@ -115,6 +128,17 @@
     </section>
   </div>
 
+  <div class="two">
+    <section class="panel">
+      <div class="ph"><h2>Which ships calling here have a shore power plug</h2><span class="sub">share of cruise calls, from cruise line statements</span></div>
+      <div class="opsbox" id="ops"></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>Our power estimate checked against EU reported emissions</h2><span class="sub">EU MRV, CO₂ at berth in EU ports</span></div>
+      <div class="opsbox" id="mrv"></div>
+    </section>
+  </div>
+
   <section class="panel">
     <div class="ph"><h2>Results month by month</h2><span class="sub" id="tsub"></span></div>
     <div class="tbl-wrap"><table>
@@ -142,6 +166,8 @@ const hideTip = () => { tip.style.display = "none"; };
 const n0 = v => Math.round(v).toLocaleString("en-GB");
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString("en-GB", {minimumFractionDigits: 1, maximumFractionDigits: 1});
 const eur = v => "€" + n0(v);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const title = s => String(s ?? "").toLowerCase().replace(/(^|[\s\-/(])\p{L}/gu, c => c.toUpperCase()).replace(/\b(Ii|Iii)\b/g, m => m.toUpperCase());
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 /* ---------- data: one year at a time (calls, daily inputs, ship reference) ---------- */
@@ -161,7 +187,7 @@ async function loadYear(y){
     pageAll(() => sb.from("port_calls").select("call_id,ship,imo,terminal,length_m,eta,etd").in("dataset", [`arrivals_${y - 1}`, `arrivals_${y}`])
       .eq("is_cruise", true).lt("eta", end.toISOString()).gt("etd", start.toISOString()).order("eta")),
     pageAll(() => sb.from("daily_inputs").select("day,temps,prices,grid_co2").gte("day", `${y}-01-01`).lte("day", `${y}-12-31`).order("day")),
-    pageAll(() => sb.from("ships_ref").select("imo,gt,built,ops_ready,source").order("imo")),
+    pageAll(() => sb.from("ship_facts").select("imo,ship,gt,line,ops_status,ops_since,ops_note,mrv_year,mrv_co2_berth,mrv_hours_sea").order("imo")),
   ]);
   cache = { year: y, calls: [...new Map(calls.map(c => [c.call_id, c])).values()],
     inputs: Object.fromEntries(inputs.map(r => [r.day, r])), ref: Object.fromEntries(ref.map(r => [r.imo, r])) };
@@ -201,7 +227,7 @@ function scenarioPills(){
     `<span class="pill">Points <b>${S.points.length} (${pts})</b></span>`,
     `<span class="pill">Serve <b>${S.layout === "fixed" ? "own terminal" : "any terminal"}</b></span>`,
     `<span class="pill">Grid <b>${S.cap} MW</b></span>`,
-    `<span class="pill">Equipped <b>${S.share}%</b></span>`,
+    `<span class="pill">Ships without info equipped <b>${S.share}%</b></span>`,
     `<span class="pill">Connect <b>${S.conn} min</b></span>`,
     `<span class="pill">Priority <b>${S.prio === "emis" ? "most CO₂ saved" : "first come"}</b></span>`,
     `<span class="pill">Fuel <b>€${S.fuelEur}</b> per MWh</span>`,
@@ -250,16 +276,54 @@ async function render(){
   ].join("");
 
   drawChart(months);
+  drawOps(y, endDay);
+  drawMrv();
   const total = Object.values(reasons).reduce((a, b) => a + b, 0);
   const sorted = Object.entries(reasons).sort((a, b) => b[1] - a[1]);
   $("reasons").innerHTML = sorted.length ? sorted.map(([r, k]) => `<div class="reason"><div class="t"><span>${r}</span><b>${n0(k)}</b></div><div class="bar"><i style="width:${k / sorted[0][1] * 100}%"></i></div></div>`).join("")
-    + `<div class="hint">Counted once per ship per day at berth (${n0(total)} in total). Not equipped depends on the share set in the scenario; no point and busy points depend on the connection points.</div>`
+    + `<div class="hint">Counted once per ship per day at berth (${n0(total)} in total). Not equipped comes from the researched plug status per ship, plus the scenario share for ships without public information; no point and busy points depend on the connection points.</div>`
     : `<div class="hint">Every cruise ship was connected.</div>`;
 
   $("tbody").innerHTML = months.map((m, i) => m.days ? `<tr><td>${MONTHS[i]}</td><td>${n0(m.arrivals)}</td><td>${m.arrivals ? Math.round(m.arrConn / m.arrivals * 100) + "%" : ""}</td><td>${n0(m.mwh)}</td><td>${n0(m.need - m.mwh)}</td><td>${n0(m.co2)}</td><td>${n1(m.nox / 1000)}</td><td>${n0(m.costShore)}</td><td>${n0(m.costFuel)}</td><td>${m.peak ? n1(m.peak) : ""}</td><td>${m.gridDays || ""}</td></tr>` : "").join("")
     + `<tr class="total"><td>Total</td><td>${n0(T.arrivals)}</td><td>${Math.round(pct)}%</td><td>${n0(T.mwh)}</td><td>${n0(T.need - T.mwh)}</td><td>${n0(T.co2)}</td><td>${n1(T.nox / 1000)}</td><td>${n0(T.costShore)}</td><td>${n0(T.costFuel)}</td><td>${n1(T.peak)}</td><td>${T.gridDays || ""}</td></tr>`;
 
   $("notes").innerHTML = `<b>How this is computed.</b> Each day from 1 January is simulated on its own with that day's real cruise calls, hourly temperature, grid CO₂ intensity and electricity prices, then added up. Energy needed at berth is what all cruise ships would draw while berthed; shore power covers the part where a ship is connected. CO₂ avoided is net of the grid's CO₂. Ship operators' saving compares their fuel cost with the electricity price; port fee discounts, EU emissions trading costs and the investment in connection points are not included yet. Same assumptions as the simulator.`;
+}
+
+const OPS_ORDER = [["fitted", "Plug fitted, confirmed by the line", "#2f7d4f"], ["likely", "Plug fitted by line policy (new or sister ship)", "#7fbf98"],
+  ["planned", "Retrofit planned", "#e0a640"], ["no", "No plug", "#c0544a"], ["none", "No public information", "#c3ccd5"]];
+function drawOps(y, last){
+  const endT = M.localMidnight(M.addDays(last, 1)).getTime(), y0 = M.localMidnight(`${y}-01-01`).getTime();
+  const arr = cache.calls.filter(c => { const t = Date.parse(c.eta); return t >= y0 && t < endT; });
+  const stOf = c => { const st = (cache.ref[c.imo] || {}).ops_status; return st && st !== "unknown" ? st : "none"; };
+  const cnt = {}; arr.forEach(c => { const k = stOf(c); cnt[k] = (cnt[k] || 0) + 1; });
+  const tot = arr.length || 1;
+  const bar = OPS_ORDER.map(([k, , col]) => cnt[k] ? `<i style="width:${cnt[k] / tot * 100}%;background:${col}" title="${n0(cnt[k])} calls"></i>` : "").join("");
+  const leg = OPS_ORDER.map(([k, lab, col]) => `<div class="orow"><span class="sw" style="background:${col}"></span><span class="lab">${lab}</span><b>${Math.round((cnt[k] || 0) / tot * 100)}%</b></div>`).join("");
+  const by = {}; arr.forEach(c => { const k = stOf(c); if (k === "fitted" || k === "likely") return; const r = by[c.imo] || (by[c.imo] = { ship: c.ship, n: 0, st: k, line: (cache.ref[c.imo] || {}).line }); r.n++; });
+  const top = Object.values(by).sort((a, b) => b.n - a.n).slice(0, 6);
+  const lab = Object.fromEntries(OPS_ORDER.map(([k, l]) => [k, l]));
+  $("ops").innerHTML = `<div class="stack">${bar}</div>${leg}
+    <div class="otitle">Most frequent ships without a confirmed plug</div>
+    ${top.map(r => `<div class="orow"><span class="lab">${esc(title(r.ship))}${r.line ? `<span class="muted"> ${esc(r.line)}</span>` : ""}</span><span class="muted">${r.st === "none" ? "no info" : lab[r.st].toLowerCase()}</span><b>${r.n} calls</b></div>`).join("")}
+    <div class="hint">From cruise line press releases and reports (sources per ship in the database, table ships_ref). Ships marked no public information use the share set in the scenario. In 2030 every ship counts as equipped, because FuelEU Maritime makes shore power mandatory at berth.</div>`;
+}
+function drawMrv(){
+  const len = {}; cache.calls.forEach(c => { if (c.length_m) len[c.imo] = Math.max(len[c.imo] || 0, c.length_m); });
+  const pts = Object.values(cache.ref).filter(r => r.mrv_co2_berth > 0 && r.mrv_hours_sea >= 5000 && len[r.imo] > 150).map(r => {
+    const gt = r.gt || M.gtFromLength(len[r.imo]);
+    const model = gt * A.kwPerGt / 1000, eu = r.mrv_co2_berth / A.co2Fuel / Math.max(1, 8760 - r.mrv_hours_sea);
+    return { ship: r.ship, model, eu, ratio: eu / model, year: r.mrv_year };
+  }).sort((a, b) => a.ratio - b.ratio);
+  if (!pts.length) { $("mrv").innerHTML = `<div class="hint">No EU data loaded yet.</div>`; return; }
+  const q = p => pts[Math.min(pts.length - 1, Math.floor(p * (pts.length - 1) + 0.5))].ratio;
+  const med = q(0.5), lo = q(0.25), hi = q(0.75);
+  const rows = [...pts].sort((a, b) => b.model - a.model).slice(0, 8);
+  $("mrv").innerHTML = `<div class="big"><b>${n1(med)}×</b> <span>EU reported power at berth compared with our estimate, median of ${pts.length} ships</span></div>
+    <div class="muted" style="margin:-4px 0 10px">Middle half of ships between ${n1(lo)}× and ${n1(hi)}×</div>
+    <table class="mini"><thead><tr><th>Ship</th><th class="num">Our estimate</th><th class="num">From EU data</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(title(r.ship || ""))}</td><td class="num">${n1(r.model)} MW</td><td class="num">${n1(r.eu)} MW</td></tr>`).join("")}</tbody></table>
+    <div class="hint">EU MRV ${pts[0].year}: each ship reports its CO₂ at berth in EU ports for the year. We use ships that spend at least 5,000 hours a year at sea in EU waters, so almost all their port time is in the EU, and divide by the rest of the year to get average power at berth. That overstates time at berth and understates power for ships running on LNG, so the true figure is likely a bit above the median. The check says our formula (${A.kwPerGt} kW per GT) is in the right range.</div>`;
 }
 
 function drawChart(months){
