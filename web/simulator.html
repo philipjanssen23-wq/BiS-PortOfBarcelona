@@ -81,6 +81,11 @@
   .num-in input{width:84px;font:inherit;font-size:12.5px;font-weight:600;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
   .num-in span{font-size:11.5px;color:var(--ink3)}
   @media (max-width:1200px){.scn{grid-template-columns:1fr}.scn-year{border-right:0;border-bottom:1px solid var(--line)}.scn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .reset{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;font-weight:650;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;
+    transition:background-color 150ms ease,opacity 150ms ease,transform 160ms var(--ease-out)}
+  .reset:active{transform:scale(.97)}
+  .reset:disabled{opacity:.45;cursor:default}
+  @media (hover:hover) and (pointer:fine){.reset:not(:disabled):hover{background:#f4f7fa}}
   .gantt{padding:10px 14px 12px}
   svg text{font-family:inherit}
   .legend{display:flex;gap:14px;font-size:11px;color:var(--ink2);padding:0 14px 10px}
@@ -108,6 +113,7 @@
     <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Live map</a>
     <a href="/timetable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>Timetable</a>
     <a href="/simulator" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="t-full">Shore power simulator</span><span class="t-short">Simulator</span></a>
+    <a href="/summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="t-full">Year summary</span><span class="t-short">Summary</span></a>
   </nav>
 </header>
 
@@ -125,7 +131,8 @@
 
 <main id="main">
   <section class="panel scenario">
-    <div class="ph"><h2>Scenario</h2><span class="sub">What we assume for the simulated year. The day you pick above provides the ship traffic.</span></div>
+    <div class="ph"><h2>Scenario</h2><span class="sub">What we assume for the simulated year. The day you pick above provides the ship traffic.</span>
+      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 4 points, own terminal, 48 MW, 60% equipped"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
     <div class="scn">
       <div class="scn-year">
         <span class="k">Year</span>
@@ -213,51 +220,22 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/config.js"></script>
+<script src="/model.js"></script>
 <script>
 const sb = supabase.createClient(PORTBCN.url, PORTBCN.key);
+const M = PBModel, A = M.A, YEARS = M.YEARS, FUTURE_TERMINALS = M.FUTURE_TERMINALS, tz = M.tz;
 
-/* ---------- assumptions (edit here; Soeren's assumptions sheet is the source) ---------- */
-const A = {
-  kwPerGt: 0.045,        // hotel load at berth, kW per GT at 20 °C
-  tempSlope: 0.025,      // +2.5% demand per °C above 20 °C (air conditioning)
-  co2Fuel: 0.69,         // t CO2 per MWh made on board (marine gasoil, about 215 g fuel per kWh)
-  noxFuel: 10,           // kg NOx per MWh made on board (auxiliary engines)
-  fuelEurPerMwh: 150,    // fuel cost on board, EUR per MWh (about 700 EUR per t gasoil)
-  gridAdderEur: 40,      // network charges and fees on top of the spot price, EUR per MWh
-  gridCo2Fallback: 0.10, // t CO2 per MWh if the day's grid value is missing
-  minStay: 2,            // hours; FuelEU exempts shorter stays
-};
-// GT estimated from length when the register has no value: GT = 0.00251 x L^3.1 (fit on 20 cruise ships, median error about 12%)
-const gtFromLength = L => Math.round(0.00251 * Math.pow(L, 3.1));
-
-/* Years. Terminals and defaults are our assumptions (4 points in 2028, 5 in 2030), to confirm with the port. */
-const FUTURE_TERMINALS = ["C", "D", "E", "G", "H"];          // Moll Adossat after the reorganisation
-const YEARS = {
-  2028: { points: ["D", "E", "G", "H"], cap: 48, share: 60,
-    note: "Four connection points: H (MSC, the first one), G (new Royal Caribbean terminal) and D, E. The new terminal C opens this year without a point yet." },
-  2030: { points: ["C", "D", "E", "G", "H"], cap: 60, share: 100,
-    note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped." },
-};
-/* ---------- state ---------- */
+/* ---------- state (scenario S is shared with the year summary page) ---------- */
 const $ = id => document.getElementById(id);
-let year = 2028, points = new Set(YEARS[2028].points), layout = "fixed", cap = YEARS[2028].cap, share = YEARS[2028].share, conn = 60, prio = "emis", filt = "all", selected = null;
-let data = null, cruiseDays = [];
-const tz = "Europe/Madrid";
+let S = M.loadSettings(), filt = "all", selected = null, data = null, cruiseDays = [];
+const save = () => { M.saveSettings(S); syncPanel(); };
 const tip = $("tip");
 function showTip(ev, html){ tip.innerHTML = html; tip.style.display = "block"; tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px"; }
 function hideTip(){ tip.style.display = "none"; }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const title = s => String(s ?? "").toLowerCase().replace(/(^|[\s\-/(])\p{L}/gu, c => c.toUpperCase());
 const fmtH = h => { const hh = Math.floor(h), mm = Math.round((h - hh) * 60); return String(hh + (mm === 60 ? 1 : 0)).padStart(2, "0") + ":" + String(mm % 60).padStart(2, "0"); };
-const hash = n => { let x = Number(n) || 0; x = ((x >>> 16) ^ x) * 0x45d9f3b; x = ((x >>> 16) ^ x) * 0x45d9f3b; return ((x >>> 16) ^ x) >>> 0; };
-
-// local midnight of a YYYY-MM-DD day in Barcelona, as a Date
-function localMidnight(d){
-  const guess = new Date(d + "T00:00:00Z");
-  const off = (new Date(guess.toLocaleString("en-US", {timeZone: tz})) - new Date(guess.toLocaleString("en-US", {timeZone: "UTC"}))) / 36e5;
-  return new Date(guess.getTime() - off * 36e5);
-}
-const dayLabel = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", year: "numeric"});
+const dayLabel = M.dayLabel;
 
 /* ---------- data ---------- */
 async function loadDays(){
@@ -274,130 +252,62 @@ function presetDay(p){
 }
 
 async function loadDay(d){
-  document.getElementById("main").classList.add("loading");
-  const start = localMidnight(d), end = new Date(start.getTime() + 864e5);
+  $("main").classList.add("loading");
+  const start = M.localMidnight(d), end = new Date(start.getTime() + 864e5);
   const yrs = [start.getUTCFullYear() - 1, start.getUTCFullYear(), start.getUTCFullYear() + 1].map(y => "arrivals_" + y);
-  const [calls, wx, grid, price] = await Promise.all([
+  const [calls, inp] = await Promise.all([
     sb.from("port_calls").select("call_id,ship,imo,terminal,berth,from_port_name,to_port_name,operator,agent,length_m,eta,etd")
       .in("dataset", yrs).eq("is_cruise", true).lt("eta", end.toISOString()).gt("etd", start.toISOString()),
-    sb.from("weather_hourly").select("ts,temp_c").gte("ts", start.toISOString()).lt("ts", end.toISOString()).order("ts"),
-    sb.from("grid_daily").select("day,intensity_t_mwh").eq("day", d),
-    sb.from("price_hourly").select("ts,spot_eur_mwh").gte("ts", start.toISOString()).lt("ts", end.toISOString()).order("ts"),
+    sb.from("daily_inputs").select("day,temps,prices,grid_co2").eq("day", d),
   ]);
   const list = [...new Map((calls.data || []).map(c => [c.call_id, c])).values()];
   const imos = [...new Set(list.map(c => c.imo).filter(Boolean))];
   const ref = imos.length ? (await sb.from("ships_ref").select("imo,gt,built,ops_ready,source").in("imo", imos)).data || [] : [];
-  const temps = new Array(24).fill(null), prices = new Array(24).fill(null);
-  (wx.data || []).forEach(r => { const h = Math.floor((Date.parse(r.ts) - start) / 36e5); if (h >= 0 && h < 24) temps[h] = r.temp_c; });
-  const pSum = new Array(24).fill(0), pN = new Array(24).fill(0);   // prices can be 15-minute values: average per hour
-  (price.data || []).forEach(r => { const h = Math.floor((Date.parse(r.ts) - start) / 36e5); if (h >= 0 && h < 24 && r.spot_eur_mwh != null) { pSum[h] += r.spot_eur_mwh; pN[h]++; } });
-  pN.forEach((n, h) => { if (n) prices[h] = pSum[h] / n; });
-  const fill = arr => { const known = arr.filter(v => v != null); const avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : null; return arr.map(v => v ?? avg); };
-  data = {
-    day: d, start, calls: list, ref: Object.fromEntries(ref.map(r => [r.imo, r])),
-    temps: fill(temps), tempsKnown: temps.some(v => v != null),
-    prices: fill(prices), pricesKnown: prices.some(v => v != null),
-    gridCo2: grid.data?.[0]?.intensity_t_mwh ?? null,
-  };
-  document.getElementById("main").classList.remove("loading");
+  data = { day: d, start, calls: list, ref: Object.fromEntries(ref.map(r => [r.imo, r])), ...M.dayInputs(inp.data && inp.data[0]) };
+  $("main").classList.remove("loading");
   $("date").value = d;
-  const live = $("live"); live.classList.remove("stale");
   $("src").textContent = `${dayLabel(d)}, real data`;
+  try { localStorage.setItem("portbcn.day", d); } catch (e) { /* storage off */ }
   render();
-}
-
-/* ---------- model ---------- */
-function prepare(){
-  const S = data.start.getTime();
-  return data.calls.map((c, i) => {
-    const a0 = (Date.parse(c.eta) - S) / 36e5, b0 = (Date.parse(c.etd) - S) / 36e5;
-    const a = Math.max(0, a0), b = Math.min(24, b0);
-    const r = data.ref[c.imo] || {};
-    const gtEst = !r.gt;
-    const gt = r.gt || (c.length_m ? gtFromLength(c.length_m) : 50000);
-    let ready, readySrc;
-    if (r.ops_ready != null) { ready = r.ops_ready || share >= 100; readySrc = r.source || "confirmed"; }
-    else { ready = (hash(c.imo || i) % 100) < share; readySrc = `assumed share ${share}%`; }
-    const tAt = h => data.temps[Math.max(0, Math.min(23, Math.floor(h)))] ?? 20;
-    const hrs = []; for (let h = Math.floor(a); h < Math.ceil(b); h++) hrs.push(tAt(h));
-    const avgT = hrs.length ? hrs.reduce((x, y) => x + y, 0) / hrs.length : 20;
-    const kwAt = t => gt * A.kwPerGt * (1 + A.tempSlope * Math.max(0, t - 20));
-    const kw = kwAt(avgT);
-    return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, readySrc, avgT, kw, kwAt, tAt,
-      term: (c.terminal || "?").toUpperCase(), moved: !FUTURE_TERMINALS.includes((c.terminal || "?").toUpperCase()), co2h: kw / 1000 * A.co2Fuel, noxh: kw / 1000 * A.noxFuel };
-  });
-}
-
-function allocate(calls){
-  const cw = conn / 60;
-  const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
-  res.forEach(c => { if (!c.ready) c.reason = "Not equipped"; else if (c.stay < A.minStay) c.reason = "Stay under 2 h"; });
-  const order = res.filter(c => !c.reason);
-  if (prio === "emis") order.sort((x, y) => (y.kw * (y.b - y.a - 2 * cw)) - (x.kw * (x.b - x.a - 2 * cw)));
-  else order.sort((x, y) => x.a0 - y.a0);
-  // ships at their own terminal first, so moved ships do not take their point
-  if (layout === "fixed") order.sort((x, y) => x.moved - y.moved);
-  const lanes = FUTURE_TERMINALS.filter(t => points.has(t)).map(t => ({ term: t, use: [] }));
-  const load = new Array(96).fill(0);
-  for (const c of order){
-    const s = c.a0 + cw, e = c.b0 - cw;
-    if (e - s <= 0) { c.reason = "Stay too short"; continue; }
-    const vs = Math.max(0, s), ve = Math.min(24, e);
-    if (ve <= vs) { c.reason = "Connected outside this day"; continue; }
-    const free = l => l.use.every(u => e <= u.s || s >= u.e);
-    let cand;
-    if (layout === "shared" || c.moved) cand = lanes;
-    else cand = lanes.filter(l => l.term === c.term);
-    if (!cand.length) { c.reason = `No point at terminal ${c.term}`; continue; }
-    const lane = cand.find(free);
-    if (!lane) { c.reason = cand.length > 1 ? "All points busy" : "Point busy with another ship"; continue; }
-    const si = Math.floor(vs * 4), ei = Math.ceil(ve * 4);
-    let gridOK = true;
-    for (let k = si; k < ei; k++) if (load[k] + c.kwAt(c.tAt(k / 4)) / 1000 > cap + 1e-9) { gridOK = false; break; }
-    if (!gridOK) { c.reason = "Grid capacity reached"; continue; }
-    lane.use.push({ s, e }); c.lane = lanes.indexOf(lane); c.laneTerm = lane.term; c.s = s; c.e = e;
-    for (let k = si; k < ei; k++) load[k] += c.kwAt(c.tAt(k / 4)) / 1000;
-  }
-  return { res, load, lanes };
 }
 
 /* ---------- render ---------- */
 const short = r => r.replace(/^No point at terminal (.+)$/, "no point at $1").replace("Point busy with another ship", "point busy")
   .replace("Grid capacity reached", "grid full").replace("All points busy", "all points busy").replace("Stay under 2 h", "under 2 h").replace("Stay too short", "too short").replace("Connected outside this day", "other day");
+const eur = v => "€" + Math.round(v).toLocaleString("en-GB");
+
+function syncPanel(){
+  [...$("years").children].forEach(b => b.classList.toggle("on", +b.dataset.y === S.year));
+  [...$("layout").children].forEach(b => b.classList.toggle("on", b.dataset.l === S.layout));
+  [...$("prio").children].forEach(b => b.classList.toggle("on", b.dataset.p === S.prio));
+  $("yearNote").textContent = YEARS[S.year].note;
+  $("capV").textContent = S.cap + " MW"; $("cap").value = S.cap;
+  $("shareV").textContent = S.share + "%"; $("share").value = S.share;
+  $("connV").textContent = S.conn + " min"; $("conn").value = S.conn;
+  const pts = new Set(S.points);
+  $("ptsV").textContent = pts.size + (pts.size === 1 ? " point" : " points");
+  $("pts").innerHTML = FUTURE_TERMINALS.map(t => `<button data-t="${t}" class="${pts.has(t) ? "on" : ""}" aria-pressed="${pts.has(t)}">${t}</button>`).join("");
+  $("fuelEur").value = S.fuelEur; $("adderEur").value = S.adderEur;
+  $("reset").disabled = M.isDefault(S);
+}
+
 function render(){
+  syncPanel();
   if (!data) return;
-  const calls = prepare();
-  const { res, load, lanes } = allocate(calls);
-  const gridCo2 = data.gridCo2 ?? A.gridCo2Fallback;
-  let co2Fuel = 0, co2Avoid = 0, noxAvoid = 0, mwh = 0, berthH = 0, elecH = 0, costShore = 0, costFuel = 0;
-  res.forEach(c => {
-    const h = c.b - c.a; berthH += h; co2Fuel += c.kw / 1000 * h * A.co2Fuel;
-    if (c.lane !== null) {
-      const vs = Math.max(0, c.s), ve = Math.min(24, c.e);
-      for (let k = Math.floor(vs * 4); k < Math.ceil(ve * 4); k++) {
-        const e = c.kwAt(c.tAt(k / 4)) / 1000 * 0.25;            // MWh in this 15 min
-        mwh += e; costShore += e * ((data.prices[Math.floor(k / 4)] ?? 70) + A.gridAdderEur); costFuel += e * A.fuelEurPerMwh;
-      }
-      elecH += ve - vs;
-    }
-  });
-  co2Avoid = mwh * (A.co2Fuel - gridCo2); noxAvoid = mwh * A.noxFuel;
-  const connected = res.filter(c => c.lane !== null), ready = res.filter(c => c.ready);
-  const peak = Math.max(0, ...load);
-  const pct = res.length ? Math.round(connected.length / res.length * 100) : 0;
+  const { res, load, lanes, m } = M.simulateDay(data, S);
+  const pct = m.calls ? Math.round(m.connected / m.calls * 100) : 0;
   const k = [
-    ["Cruise calls", res.length, `${ready.length} can plug in, as in ${year}`, true],
-    ["Connected", `${connected.length} of ${ready.length}`, "ships that can plug in"],
+    ["Cruise calls", m.calls, `${m.ready} can plug in, as in ${S.year}`, true],
+    ["Connected", `${m.connected} of ${m.ready}`, "ships that can plug in"],
     ["Calls on shore power", pct + "%", `<span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`],
-    ["Shore power used", mwh.toFixed(0) + " MWh", `${Math.round(elecH / Math.max(berthH, 1e-9) * 100)}% of hours at berth`],
-    ["CO₂ avoided", co2Avoid.toFixed(1) + " t", `of ${co2Fuel.toFixed(0)} t if all stay on fuel`],
-    ["NOx avoided", noxAvoid.toFixed(0) + " kg", "local air pollutant"],
-    ["Peak grid load", peak.toFixed(1) + " MW", `limit ${cap} MW`],
-    ["Energy cost", "€" + Math.round(costShore).toLocaleString("en-GB"), `vs €${Math.round(costFuel).toLocaleString("en-GB")} on fuel`],
+    ["Shore power used", m.mwh.toFixed(0) + " MWh", `of ${m.mwhNeed.toFixed(0)} MWh needed at berth`],
+    ["CO₂ avoided", m.co2Avoid.toFixed(1) + " t", `of ${m.co2Base.toFixed(0)} t if all stay on fuel`],
+    ["NOx avoided", m.noxAvoid.toFixed(0) + " kg", "local air pollutant"],
+    ["Peak grid load", m.peak.toFixed(1) + " MW", `limit ${S.cap} MW`],
+    ["Energy cost", eur(m.costShore), `vs ${eur(m.costFuel)} on fuel`],
   ];
   $("kpis").innerHTML = k.map(([l, v, s, acc]) => `<div class="kpi${acc ? " accent" : ""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
-  // table
   const maxCo2 = Math.max(0.01, ...res.map(c => c.co2h));
   const rows = res.filter(c => filt === "all" || (filt === "ready" && c.ready) || (filt === "fuel" && c.lane === null)).sort((x, y) => x.a0 - y.a0);
   $("tblsub").textContent = `${dayLabel(data.day)}, ${rows.length} calls`;
@@ -410,7 +320,7 @@ function render(){
     else st = `<span class="tag t-no" title="${esc(c.readySrc)}">Not equipped</span>`;
     return `<tr class="row ${selected === c.id ? "sel" : ""}" data-id="${c.id}">
       <td><div class="ship clip" title="${esc(c.ship)}">${esc(title(c.ship))}</div><div class="muted clip" title="${esc(c.operator || c.agent || "")}">${c.length_m ? Math.round(c.length_m) + " m, " : ""}${esc(title(c.from_port_name) || "?")} to ${esc(title(c.to_port_name) || "?")}</div></td>
-      <td>${esc(c.term)}${c.moved ? `<div class="muted" title="This terminal no longer exists in ${year}">moved</div>` : ""}</td>
+      <td>${esc(c.term)}${c.moved ? `<div class="muted" title="This terminal no longer exists in ${S.year}">moved</div>` : ""}</td>
       <td>${tLocal(c.eta)}${otherDay(c.eta)}</td><td>${tLocal(c.etd)}${otherDay(c.etd)}</td>
       <td class="num">${c.stay.toFixed(1)} h</td>
       <td class="num">${c.avgT.toFixed(0)} °C</td>
@@ -421,20 +331,13 @@ function render(){
   document.querySelectorAll("tr.row").forEach(tr => tr.onclick = () => { const id = +tr.dataset.id; selected = selected === id ? null : id; render(); });
 
   drawGantt(res, lanes); drawLoad(load);
-  $("ganttSub").textContent = `${lanes.length} connection points in ${year}`;
+  $("ganttSub").textContent = `${lanes.length} connection points in ${S.year}`;
   const uns = res.filter(c => c.ready && c.lane === null);
   $("unserved").innerHTML = uns.length
     ? `<b>Ships that could plug in but stay on fuel (${uns.length})</b><ul>${uns.map(c => `<li>${esc(title(c.ship))}: ${esc(c.reason.charAt(0).toLowerCase() + c.reason.slice(1))}</li>`).join("")}</ul>`
-    : (ready.length ? `<b style="color:var(--green)">Every ship that can plug in is connected.</b>` : "");
-  $("yearNote").textContent = YEARS[year].note;
-  $("capV").textContent = cap + " MW"; $("cap").value = cap;
-  $("shareV").textContent = share + "%"; $("share").value = share;
-  $("ptsV").textContent = points.size + (points.size === 1 ? " point" : " points");
-  $("pts").innerHTML = FUTURE_TERMINALS.map(t => `<button data-t="${t}" class="${points.has(t) ? "on" : ""}" aria-pressed="${points.has(t)}">${t}</button>`).join("");
-  $("fuelEur").value = A.fuelEurPerMwh; $("adderEur").value = A.gridAdderEur;
-  notes(gridCo2);
+    : (m.ready ? `<b style="color:var(--green)">Every ship that can plug in is connected.</b>` : "");
+  notes(m.gridCo2);
 }
-
 function drawGantt(res, lanes){
   const svg = $("gantt"), W = svg.clientWidth || 460, L = 66, R = 8, rowH = 28, top = 18;
   const n = Math.max(1, lanes.length);
@@ -447,8 +350,7 @@ function drawGantt(res, lanes){
     s += `<rect x="${L}" y="${y + 4}" width="${W - L - R}" height="${rowH - 8}" rx="3" fill="#f8fafb" stroke="#eef1f4"/>`;
     s += `<text x="0" y="${y + rowH / 2 + 4}" font-size="11.5" fill="#4a5866" font-weight="600">${ln ? "Point " + ln.term : "No points"}</text>`;
   }
-  const cw = conn / 60;
-  res.filter(c => c.lane !== null).forEach(c => {
+    res.filter(c => c.lane !== null).forEach(c => {
     const y = top + c.lane * rowH + 4, h = rowH - 8, sel = selected === c.id;
     s += `<rect x="${x(c.a0)}" y="${y}" width="${Math.max(0, x(c.s) - x(c.a0))}" height="${h}" fill="#c9d6df"/>`;
     s += `<rect x="${x(c.e)}" y="${y}" width="${Math.max(0, x(c.b0) - x(c.e))}" height="${h}" fill="#c9d6df"/>`;
@@ -467,7 +369,7 @@ function drawGantt(res, lanes){
 function drawLoad(load){
   const svg = $("load"), W = svg.clientWidth || 460, H = 150, L = 34, R = 8, T = 10, B = 20;
   svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const ymax = Math.max(cap * 1.15, Math.max(...load) * 1.1, 10);
+  const ymax = Math.max(S.cap * 1.15, Math.max(...load) * 1.1, 10);
   const x = i => L + (W - L - R) * i / 96, y = v => T + (H - T - B) * (1 - v / ymax);
   let s = "";
   const step = ymax > 60 ? 20 : ymax > 30 ? 10 : 5;
@@ -477,14 +379,14 @@ function drawLoad(load){
   load.forEach((v, i) => { d += ` L${x(i)},${y(v)} L${x(i + 1)},${y(v)}`; });
   d += ` L${x(96)},${y(0)} Z`;
   s += `<path d="${d}" fill="#d6e6f2" stroke="#1d6fa5" stroke-width="1.5"/>`;
-  s += `<line x1="${L}" x2="${W - R}" y1="${y(cap)}" y2="${y(cap)}" stroke="#b3392f" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-  s += `<text x="${W - R}" y="${y(cap) - 5}" font-size="10.5" fill="#b3392f" text-anchor="end">Grid limit ${cap} MW</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(S.cap)}" y2="${y(S.cap)}" stroke="#b3392f" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  s += `<text x="${W - R}" y="${y(S.cap) - 5}" font-size="10.5" fill="#b3392f" text-anchor="end">Grid limit ${S.cap} MW</text>`;
   s += `<rect id="hov" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
   svg.innerHTML = s;
   svg.querySelector("#hov").onmousemove = ev => {
     const r = svg.getBoundingClientRect(); const i = Math.max(0, Math.min(95, Math.floor((ev.clientX - r.left - L) / (W - L - R) * 96)));
     const h = Math.floor(i / 4);
-    showTip(ev, `${fmtH(i / 4)} to ${fmtH((i + 1) / 4)}<br><b>${load[i].toFixed(1)} MW</b> of ${cap} MW<br>${(data.temps[h] ?? 0).toFixed(0)} °C${data.prices[h] != null ? `, spot price €${data.prices[h].toFixed(0)} per MWh` : ""}`);
+    showTip(ev, `${fmtH(i / 4)} to ${fmtH((i + 1) / 4)}<br><b>${load[i].toFixed(1)} MW</b> of ${S.cap} MW<br>${(data.temps[h] ?? 0).toFixed(0)} °C${data.prices[h] != null ? `, spot price €${data.prices[h].toFixed(0)} per MWh` : ""}`);
   };
   svg.querySelector("#hov").onmouseleave = hideTip;
 }
@@ -495,30 +397,33 @@ function notes(gridCo2){
   if (data.gridCo2 == null) miss.push(`grid CO₂ (${A.gridCo2Fallback} t per MWh assumed)`);
   if (!data.pricesKnown) miss.push("electricity prices (70 EUR per MWh assumed)");
   $("notes").innerHTML = `<b>Data.</b> Cruise calls from Port of Barcelona open data. Hourly temperature from Open-Meteo. Grid CO₂ intensity for this day: ${gridCo2.toFixed(3)} t per MWh, and hourly spot prices, from Red Eléctrica.${miss.length ? " Missing for this day: " + miss.join(", ") + "." : ""}<br>
-  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board: ${A.co2Fuel} t CO₂ and ${A.noxFuel} kg NOx per MWh, fuel cost €${A.fuelEurPerMwh} per MWh. Shore power cost: spot price plus €${A.gridAdderEur} per MWh for network charges. Equipped: confirmed list where known, otherwise the share set in the scenario. In ${year}, ships at terminals that no longer exist are moved to a terminal with a free point. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
+  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board: ${A.co2Fuel} t CO₂ and ${A.noxFuel} kg NOx per MWh, fuel cost €${S.fuelEur} per MWh. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: confirmed list where known, otherwise the share set in the scenario. In ${S.year}, ships at terminals that no longer exist are moved to a terminal with a free point. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
 }
 
 /* ---------- controls ---------- */
 const segWire = (id, attr, fn) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$(id).children].forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset[attr]); };
-$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$("years").children].forEach(x => x.classList.toggle("on", x === b));
-  year = +b.dataset.y; const Y = YEARS[year]; points = new Set(Y.points); cap = Y.cap; share = Y.share; selected = null; render(); };
-$("pts").onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t; points.has(t) ? points.delete(t) : points.add(t); render(); };
-segWire("layout", "l", v => { layout = v; render(); });
-segWire("prio", "p", v => { prio = v; render(); });
+$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S = { ...M.forYear(+b.dataset.y), layout: S.layout, prio: S.prio, conn: S.conn, fuelEur: S.fuelEur, adderEur: S.adderEur }; selected = null; save(); render(); };
+$("pts").onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t; const p = new Set(S.points); p.has(t) ? p.delete(t) : p.add(t); S.points = [...p]; save(); render(); };
+segWire("layout", "l", v => { S.layout = v; save(); render(); });
+segWire("prio", "p", v => { S.prio = v; save(); render(); });
 segWire("filter", "f", v => { filt = v; render(); });
 segWire("preset", "p", v => { selected = null; loadDay(presetDay(v)); });
-$("cap").oninput = e => { cap = +e.target.value; render(); };
-$("conn").oninput = e => { conn = +e.target.value; $("connV").textContent = conn + " min"; render(); };
-$("share").oninput = e => { share = +e.target.value; render(); };
-$("fuelEur").onchange = e => { A.fuelEurPerMwh = Math.max(0, +e.target.value || 0); render(); };
-$("adderEur").onchange = e => { A.gridAdderEur = Math.max(0, +e.target.value || 0); render(); };
+$("cap").oninput = e => { S.cap = +e.target.value; save(); render(); };
+$("conn").oninput = e => { S.conn = +e.target.value; save(); render(); };
+$("share").oninput = e => { S.share = +e.target.value; save(); render(); };
+$("fuelEur").onchange = e => { S.fuelEur = Math.max(0, +e.target.value || 0); save(); render(); };
+$("adderEur").onchange = e => { S.adderEur = Math.max(0, +e.target.value || 0); save(); render(); };
+$("reset").onclick = () => { S = M.forYear(M.DEFAULTS.year); selected = null; save(); render(); };
 $("date").onchange = e => { if (!e.target.value) return; [...$("preset").children].forEach(x => x.classList.remove("on")); selected = null; loadDay(e.target.value); };
 let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 120); });
 
 (async () => {
   $("date").max = new Date().toISOString().slice(0, 10);
+  syncPanel();
   await loadDays();
-  await loadDay(presetDay("peak"));
+  let d = null; try { d = new URLSearchParams(location.search).get("day") || localStorage.getItem("portbcn.day"); } catch (e) { /* */ }
+  if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { [...$("preset").children].forEach(x => x.classList.remove("on")); await loadDay(d); }
+  else await loadDay(presetDay("peak"));
 })();
 </script>
 </body>

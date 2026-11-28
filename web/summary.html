@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year summary, Port de Barcelona shore power (student prototype)</title>
+<link rel="icon" href="/assets/port-barcelona.svg">
+<link rel="stylesheet" href="/common.css">
+<style>
+  :root{--panel:#fff;--blue:#1d6fa5;--blue-l:#e3eef6;--green:#2f7d4f;--green-l:#e4f2ea;--amber:#b26a00;--amber-l:#fbf0dc;--red:#b3392f;--red-l:#f8e5e3;--fuel:#c9a27a;--fuel-l:#f3e7da}
+  main{max-width:1320px;margin:0 auto;padding:18px 20px 8px;display:flex;flex-direction:column;gap:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .ph{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .ph h2{margin:0;font-size:13.5px;font-weight:650}
+  .ph .sub{color:var(--ink3);font-size:11.5px}
+  .ph .tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .scen{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);background:#f4f7fa;border:1px solid var(--line2);border-radius:999px;padding:4px 10px}
+  .pill b{color:var(--ink);font-weight:650}
+  .pill.year{background:var(--navy);border-color:var(--navy);color:rgba(255,255,255,.8)}
+  .pill.year b{color:#fff}
+  .btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;font-weight:650;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;text-decoration:none;
+    transition:background-color 150ms ease,opacity 150ms ease,transform 160ms var(--ease-out)}
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (hover:hover) and (pointer:fine){.btn:not(:disabled):hover{background:#f4f7fa}}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .group{display:flex;flex-direction:column;gap:10px}
+  .gtitle{font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:4px 2px 0}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .kpi.accent{background:linear-gradient(180deg,#0f4a72,#0b3a5b);border-color:#0b3a5b;color:#fff}
+  .kpi.accent .l,.kpi.accent .s{color:rgba(255,255,255,.78)}
+  .kpi .l{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+  .kpi .v{font-size:22px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .kpi .s{font-size:11.5px;color:var(--ink2)}
+  .meter{height:6px;border-radius:999px;background:#edf1f5;margin-top:8px;overflow:hidden}
+  .meter i{display:block;height:100%;border-radius:999px;background:var(--blue)}
+  .kpi.accent .meter{background:rgba(255,255,255,.2)}.kpi.accent .meter i{background:#fff}
+  .good{color:var(--green);font-weight:600}.bad{color:var(--red);font-weight:600}
+  .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
+  .chart{padding:12px 14px 6px}
+  .chart svg{width:100%;display:block}
+  svg text{font-family:inherit}
+  .legend{display:flex;gap:16px;font-size:11.5px;color:var(--ink2);padding:0 14px 12px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .reasons{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+  .reason .t{display:flex;justify-content:space-between;font-size:12.5px}
+  .reason .t b{font-variant-numeric:tabular-nums}
+  .reason .bar{height:8px;border-radius:999px;background:#edf1f5;margin-top:4px;overflow:hidden}
+  .reason .bar i{display:block;height:100%;background:var(--amber);border-radius:999px}
+  .reasons .hint{font-size:11.5px;color:var(--ink3);line-height:1.5}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+  th{text-align:right;font-weight:650;font-size:10.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;padding:8px 10px;border-bottom:1px solid var(--line);background:#fafbfc;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:8px 10px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+  tr.total td{font-weight:700;border-top:1px solid var(--line);background:#fafbfc}
+  .tbl-wrap{overflow:auto}
+  .picker input[type=date]{font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+  .loading main{opacity:.55;transition:opacity 150ms ease}
+  .notes{max-width:1320px;margin:0 auto;padding:6px 20px 0;font-size:11.5px;color:var(--ink3);line-height:1.6}
+  .notes b{color:var(--ink2)}
+  #tip{position:fixed;pointer-events:none;background:#16222d;color:#fff;font-size:11.5px;padding:8px 10px;border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.25);display:none;z-index:2000;line-height:1.45}
+  @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="/" aria-label="Home">
+    <img class="logo-port" src="/assets/port-barcelona.svg" alt="Port de Barcelona">
+    <span class="brand-sep"></span>
+    <img class="logo-esade" src="/assets/esade.png" alt="Esade">
+  </a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Live map</a>
+    <a href="/timetable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>Timetable</a>
+    <a href="/simulator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="t-full">Shore power simulator</span><span class="t-short">Simulator</span></a>
+    <a href="/summary" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="t-full">Year summary</span><span class="t-short">Summary</span></a>
+  </nav>
+</header>
+
+<div class="subbar">
+  <h1>Year summary</h1>
+  <span class="desc" id="desc">Every day from 1 January up to the selected day, replayed under the scenario</span>
+  <div class="right">
+    <div class="seg" id="preset"><button data-p="2024">Full 2024</button><button data-p="2025" class="on">Full 2025</button><button data-p="2026">2026 so far</button></div>
+    <div class="picker"><input type="date" id="end" min="2024-01-01" aria-label="Summary up to this day"></div>
+    <span class="live" id="live"><i></i><span id="src">Loading</span></span>
+  </div>
+</div>
+
+<main>
+  <section class="panel">
+    <div class="ph"><h2>Scenario</h2><span class="sub">Same settings as the simulator. Change them there; they are remembered in this browser.</span>
+      <div class="tools"><button class="btn" id="reset" title="Back to the most likely settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button>
+      <a class="btn" href="/simulator">Change in simulator</a></div></div>
+    <div class="scen" id="scen"></div>
+  </section>
+
+  <div class="gtitle">Traffic and coverage</div>
+  <section class="kpis" id="k1"></section>
+  <div class="gtitle">Pollution avoided at berth</div>
+  <section class="kpis" id="k2"></section>
+  <div class="gtitle">Money and grid</div>
+  <section class="kpis" id="k3"></section>
+
+  <div class="two">
+    <section class="panel">
+      <div class="ph"><h2>Energy needed at berth, per month</h2><span class="sub">MWh</span></div>
+      <div class="chart"><svg id="chart"></svg></div>
+      <div class="legend"><span><i style="background:#1d6fa5"></i>Supplied by shore power</span><span><i style="background:#c9a27a"></i>Still made on board with fuel</span></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>Why ships stayed on fuel</h2><span class="sub">ship days</span></div>
+      <div class="reasons" id="reasons"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="ph"><h2>Month by month</h2><span class="sub" id="tsub"></span></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Month</th><th>Cruise calls</th><th>On shore power</th><th>Shore MWh</th><th>Fuel MWh</th><th>CO₂ avoided, t</th><th>NOx avoided, t</th><th>Electricity, €</th><th>Fuel avoided, €</th><th>Peak MW</th><th>Days at grid limit</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<div class="notes" id="notes"></div>
+<footer class="disclaimer">Student prototype for the Esade MiBA course Business in Society, Group 4. Not an official Port de Barcelona website and not operational data. Sources: Port of Barcelona open data, aisstream.io, Open-Meteo, Red Eléctrica.</footer>
+<div id="tip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/config.js"></script>
+<script src="/model.js"></script>
+<script>
+const sb = supabase.createClient(PORTBCN.url, PORTBCN.key);
+const M = PBModel, A = M.A;
+const $ = id => document.getElementById(id);
+let S = M.loadSettings(), cache = { year: null, calls: [], inputs: {}, ref: {} }, endDay = null;
+const tip = $("tip");
+const showTip = (ev, html) => { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px"; };
+const hideTip = () => { tip.style.display = "none"; };
+const n0 = v => Math.round(v).toLocaleString("en-GB");
+const n1 = v => (Math.round(v * 10) / 10).toLocaleString("en-GB", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const eur = v => "€" + n0(v);
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+/* ---------- data: one year at a time (calls, daily inputs, ship reference) ---------- */
+async function pageAll(q){
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await q().range(i, i + 999);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+async function loadYear(y){
+  if (cache.year === y) return;
+  const start = M.localMidnight(`${y}-01-01`), end = M.localMidnight(`${y + 1}-01-01`);
+  const [calls, inputs, ref] = await Promise.all([
+    pageAll(() => sb.from("port_calls").select("call_id,ship,imo,terminal,length_m,eta,etd").in("dataset", [`arrivals_${y - 1}`, `arrivals_${y}`])
+      .eq("is_cruise", true).lt("eta", end.toISOString()).gt("etd", start.toISOString()).order("eta")),
+    pageAll(() => sb.from("daily_inputs").select("day,temps,prices,grid_co2").gte("day", `${y}-01-01`).lte("day", `${y}-12-31`).order("day")),
+    pageAll(() => sb.from("ships_ref").select("imo,gt,built,ops_ready,source").order("imo")),
+  ]);
+  cache = { year: y, calls: [...new Map(calls.map(c => [c.call_id, c])).values()],
+    inputs: Object.fromEntries(inputs.map(r => [r.day, r])), ref: Object.fromEntries(ref.map(r => [r.imo, r])) };
+}
+
+/* ---------- run every day ---------- */
+function runYear(y, last){
+  const months = Array.from({length: 12}, () => ({ arrivals: 0, arrConn: 0, mwh: 0, need: 0, co2: 0, co2Base: 0, nox: 0, so2: 0, pm: 0, costShore: 0, costFuel: 0, fuelBase: 0, peak: 0, gridDays: 0, days: 0, cruiseDays: 0 }));
+  const reasons = {};
+  let d = `${y}-01-01`;
+  while (d <= last) {
+    const start = M.localMidnight(d), s0 = start.getTime(), e0 = s0 + 864e5;
+    const calls = cache.calls.filter(c => Date.parse(c.eta) < e0 && Date.parse(c.etd) > s0);
+    const mo = months[+d.slice(5, 7) - 1];
+    mo.days++;
+    if (calls.length) {
+      const D = { day: d, start, calls, ref: cache.ref, ...M.dayInputs(cache.inputs[d]) };
+      const { m } = M.simulateDay(D, S);
+      mo.cruiseDays++;
+      mo.arrivals += m.arrivals; mo.arrConn += m.arrivalsConnected; mo.mwh += m.mwh; mo.need += m.mwhNeed;
+      mo.co2 += m.co2Avoid; mo.co2Base += m.co2Base; mo.nox += m.noxAvoid; mo.so2 += m.so2Avoid; mo.pm += m.pmAvoid;
+      mo.costShore += m.costShore; mo.costFuel += m.costFuel; mo.fuelBase += m.fuelCostBase;
+      mo.peak = Math.max(mo.peak, m.peak); if (m.gridHit) mo.gridDays++;
+      for (const [r, k] of Object.entries(m.reasons)) reasons[r] = (reasons[r] || 0) + k;
+    }
+    d = M.addDays(d, 1);
+  }
+  const T = months.reduce((t, m) => { for (const k in m) t[k] = k === "peak" ? Math.max(t[k] || 0, m[k]) : (t[k] || 0) + m[k]; return t; }, {});
+  return { months, T, reasons };
+}
+
+/* ---------- render ---------- */
+function scenarioPills(){
+  const pts = [...S.points].sort().join(", ") || "none";
+  $("scen").innerHTML = [
+    `<span class="pill year"><b>${S.year}</b></span>`,
+    `<span class="pill">Points <b>${S.points.length} (${pts})</b></span>`,
+    `<span class="pill">Serve <b>${S.layout === "fixed" ? "own terminal" : "any terminal"}</b></span>`,
+    `<span class="pill">Grid <b>${S.cap} MW</b></span>`,
+    `<span class="pill">Equipped <b>${S.share}%</b></span>`,
+    `<span class="pill">Connect <b>${S.conn} min</b></span>`,
+    `<span class="pill">Priority <b>${S.prio === "emis" ? "most CO₂ saved" : "first come"}</b></span>`,
+    `<span class="pill">Fuel <b>€${S.fuelEur}</b> per MWh</span>`,
+    `<span class="pill">Grid fees <b>€${S.adderEur}</b> per MWh</span>`,
+  ].join("");
+  $("reset").disabled = M.isDefault(S);
+}
+const kpi = (l, v, s, opt = {}) => `<div class="kpi${opt.accent ? " accent" : ""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div>${opt.meter != null ? `<div class="meter"><i style="width:${Math.max(0, Math.min(100, opt.meter))}%"></i></div>` : ""}</div>`;
+
+async function render(){
+  scenarioPills();
+  if (!endDay) return;
+  const y = +endDay.slice(0, 4);
+  document.body.classList.add("loading");
+  $("src").textContent = "Calculating";
+  try { await loadYear(y); } catch (e) { $("src").textContent = "Database not reachable"; $("live").classList.add("stale"); document.body.classList.remove("loading"); return; }
+  const { months, T, reasons } = runYear(y, endDay);
+  document.body.classList.remove("loading");
+  const full = endDay.endsWith("-12-31");
+  $("desc").textContent = `1 January to ${new Date(endDay + "T12:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"})}: real ${y} traffic replayed under the ${S.year} scenario`;
+  $("src").textContent = `${n0(T.days)} days, ${n0(T.arrivals)} cruise calls`; $("live").classList.remove("stale");
+  $("tsub").textContent = full ? `${y}, full year` : `${y}, up to ${new Date(endDay + "T12:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "short"})}`;
+
+  const pct = T.arrivals ? T.arrConn / T.arrivals * 100 : 0;
+  const share = T.need ? T.mwh / T.need * 100 : 0;
+  const co2Pct = T.co2Base ? T.co2 / T.co2Base * 100 : 0;
+  const fuelT = T.mwh * 0.215;
+  const net = T.costFuel - T.costShore;
+  $("k1").innerHTML = [
+    kpi("Cruise calls", n0(T.arrivals), `on ${n0(T.cruiseDays)} ${T.cruiseDays === 1 ? "day" : "days"} with cruise ships`, {accent: true}),
+    kpi("Calls on shore power", Math.round(pct) + "%", `<span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`, {meter: pct}),
+    kpi("Energy from shore power", n0(T.mwh) + " MWh", `${Math.round(share)}% of ${n0(T.need)} MWh needed at berth`, {meter: share}),
+    kpi("Fuel not burned", n0(fuelT) + " t", "marine gasoil, about 0.215 t per MWh"),
+  ].join("");
+  $("k2").innerHTML = [
+    kpi("CO₂ avoided", n0(T.co2) + " t", `${Math.round(co2Pct)}% of ${n0(T.co2Base)} t emitted at berth on fuel`, {meter: co2Pct}),
+    kpi("NOx avoided", n1(T.nox / 1000) + " t", `of ${n1(T.need * A.noxFuel / 1000)} t at berth, harms air in the city`),
+    kpi("SO₂ avoided", n0(T.so2) + " kg", `of ${n0(T.need * A.so2Fuel)} kg, fuel with 0.1% sulphur`),
+    kpi("Particles avoided", n0(T.pm) + " kg", `of ${n0(T.need * A.pmFuel)} kg PM, estimate`),
+  ].join("");
+  $("k3").innerHTML = [
+    kpi("Electricity bought", eur(T.costShore), `spot price plus €${S.adderEur} per MWh grid fees`),
+    kpi("Fuel cost avoided", eur(T.costFuel), `of ${eur(T.fuelBase)} fuel bill at berth`),
+    kpi(net >= 0 ? "Saving for ship operators" : "Extra cost for ship operators", eur(Math.abs(net)), net >= 0 ? "fuel avoided minus electricity" : "electricity costs more than the fuel it replaces", {}),
+    kpi("Peak grid load", n1(T.peak) + " MW", `limit ${S.cap} MW, reached on ${n0(T.gridDays)} ${T.gridDays === 1 ? "day" : "days"}`, {meter: T.peak / S.cap * 100}),
+  ].join("");
+
+  drawChart(months);
+  const total = Object.values(reasons).reduce((a, b) => a + b, 0);
+  const sorted = Object.entries(reasons).sort((a, b) => b[1] - a[1]);
+  $("reasons").innerHTML = sorted.length ? sorted.map(([r, k]) => `<div class="reason"><div class="t"><span>${r}</span><b>${n0(k)}</b></div><div class="bar"><i style="width:${k / sorted[0][1] * 100}%"></i></div></div>`).join("")
+    + `<div class="hint">Counted once per ship per day at berth (${n0(total)} in total). Not equipped depends on the share set in the scenario; no point and busy points depend on the connection points.</div>`
+    : `<div class="hint">Every cruise ship was connected.</div>`;
+
+  $("tbody").innerHTML = months.map((m, i) => m.days ? `<tr><td>${MONTHS[i]}</td><td>${n0(m.arrivals)}</td><td>${m.arrivals ? Math.round(m.arrConn / m.arrivals * 100) + "%" : ""}</td><td>${n0(m.mwh)}</td><td>${n0(m.need - m.mwh)}</td><td>${n0(m.co2)}</td><td>${n1(m.nox / 1000)}</td><td>${n0(m.costShore)}</td><td>${n0(m.costFuel)}</td><td>${m.peak ? n1(m.peak) : ""}</td><td>${m.gridDays || ""}</td></tr>` : "").join("")
+    + `<tr class="total"><td>Total</td><td>${n0(T.arrivals)}</td><td>${Math.round(pct)}%</td><td>${n0(T.mwh)}</td><td>${n0(T.need - T.mwh)}</td><td>${n0(T.co2)}</td><td>${n1(T.nox / 1000)}</td><td>${n0(T.costShore)}</td><td>${n0(T.costFuel)}</td><td>${n1(T.peak)}</td><td>${T.gridDays || ""}</td></tr>`;
+
+  $("notes").innerHTML = `<b>How this is computed.</b> Each day from 1 January is simulated on its own with that day's real cruise calls, hourly temperature, grid CO₂ intensity and electricity prices, then added up. Energy needed at berth is what all cruise ships would draw while berthed; shore power covers the part where a ship is connected. CO₂ avoided is net of the grid's CO₂. Ship operators' saving compares their fuel cost with the electricity price; port fee discounts, EU emissions trading costs and the investment in connection points are not included yet. Same assumptions as the simulator.`;
+}
+
+function drawChart(months){
+  const svg = $("chart"), W = svg.clientWidth || 800, H = 260, L = 46, R = 10, T = 12, B = 26;
+  svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const max = Math.max(10, ...months.map(m => m.need));
+  const step = Math.pow(10, Math.floor(Math.log10(max))) / (max / Math.pow(10, Math.floor(Math.log10(max))) > 5 ? 0.5 : max / Math.pow(10, Math.floor(Math.log10(max))) > 2 ? 1 : 2);
+  const top = Math.ceil(max / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top);
+  const bw = (W - L - R) / 12, gap = Math.min(12, bw * 0.28);
+  let s = "";
+  for (let v = 0; v <= top + 1e-9; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f4"/><text x="${L - 6}" y="${y(v) + 3}" font-size="10" fill="#7d8a96" text-anchor="end">${n0(v)}</text>`;
+  months.forEach((m, i) => {
+    const x = L + i * bw + gap / 2, w = bw - gap, shore = m.mwh, fuel = Math.max(0, m.need - m.mwh);
+    if (m.need > 0) {
+      s += `<rect x="${x}" y="${y(shore + fuel)}" width="${w}" height="${y(shore) - y(shore + fuel)}" fill="#c9a27a" rx="2"/>`;
+      s += `<rect x="${x}" y="${y(shore)}" width="${w}" height="${y(0) - y(shore)}" fill="#1d6fa5" rx="2"/>`;
+    }
+    s += `<text x="${x + w / 2}" y="${H - 8}" font-size="10.5" fill="#7d8a96" text-anchor="middle">${MONTHS[i]}</text>`;
+    s += `<rect class="hit" data-i="${i}" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>`;
+  });
+  svg.innerHTML = s;
+  svg.querySelectorAll(".hit").forEach(r => {
+    const m = months[+r.dataset.i];
+    r.onmousemove = ev => m.need ? showTip(ev, `<b>${MONTHS[+r.dataset.i]}</b><br>${n0(m.mwh)} MWh shore power<br>${n0(m.need - m.mwh)} MWh on fuel<br>${n0(m.co2)} t CO₂ avoided`) : hideTip();
+    r.onmouseleave = hideTip;
+  });
+}
+
+/* ---------- controls ---------- */
+const lastFor = y => { const today = new Date().toISOString().slice(0, 10); return `${y}-12-31` < today ? `${y}-12-31` : M.addDays(today, -1); };
+$("preset").onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$("preset").children].forEach(x => x.classList.toggle("on", x === b)); endDay = lastFor(+b.dataset.p); $("end").value = endDay; render(); };
+$("end").onchange = e => { if (!e.target.value) return; [...$("preset").children].forEach(x => x.classList.remove("on")); endDay = e.target.value; render(); };
+$("reset").onclick = () => { S = M.forYear(M.DEFAULTS.year); M.saveSettings(S); render(); };
+window.addEventListener("storage", () => { S = M.loadSettings(); render(); });     // simulator open in another tab
+let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 150); });
+
+(function init(){
+  $("end").max = new Date().toISOString().slice(0, 10);
+  let d = null; try { d = new URLSearchParams(location.search).get("end") || localStorage.getItem("portbcn.day"); } catch (e) { /* */ }
+  if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { endDay = d; [...$("preset").children].forEach(x => x.classList.remove("on")); }
+  else endDay = lastFor(2025);
+  $("end").value = endDay;
+  render();
+})();
+</script>
+</body>
+</html>

@@ -19,7 +19,7 @@ header.site{position:relative;z-index:1000;height:64px;flex-shrink:0;display:gri
 .brand-sep{width:1px;height:26px;background:var(--line)}
 
 .tabs{display:flex;gap:4px;padding:4px;background:#edf1f5;border-radius:12px;box-shadow:inset 0 0 0 1px #e2e7ed}
-.tabs a{display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:9px;font-size:14px;font-weight:600;letter-spacing:-.005em;color:var(--ink2);text-decoration:none;white-space:nowrap;
+.tabs a{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:9px;font-size:14px;font-weight:600;letter-spacing:-.005em;color:var(--ink2);text-decoration:none;white-space:nowrap;
   transition:background-color 150ms ease,color 150ms ease,box-shadow 150ms ease,transform 160ms var(--ease-out)}
 .tabs a svg{width:16px;height:16px;flex-shrink:0}
 .tabs a[aria-current="page"]{background:var(--navy);color:#fff;box-shadow:0 1px 2px rgba(11,58,91,.25),0 6px 16px -4px rgba(11,58,91,.35);view-transition-name:active-tab}
@@ -64,8 +64,8 @@ header.site{position:relative;z-index:1000;height:64px;flex-shrink:0;display:gri
 
 /* ---------- small screens ---------- */
 .t-short{display:none}
+@media (max-width:1180px){.t-full{display:none}.t-short{display:inline}}
 @media (max-width:560px){
-  .t-full{display:none}.t-short{display:inline}
   .tabs{justify-content:space-between}.tabs a{flex:1;justify-content:center}
   .subbar .right{margin-left:0;width:100%;justify-content:space-between}
 }

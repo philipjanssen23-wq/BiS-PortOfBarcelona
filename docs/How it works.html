@@ -55,7 +55,7 @@
 <main>
   <span class="k">BiS Group 4, Esade MiBA</span>
   <h1>How the tool works</h1>
-  <p class="lead">Four public data sources are collected automatically in a Supabase database. A website hosted on Vercel reads that database and shows three pages: a live ship map, a timetable, and a shore power simulator that replays any real day under the 2028 or 2030 scenario.</p>
+  <p class="lead">Four public data sources are collected automatically in a Supabase database. A website hosted on Vercel reads that database and shows four pages: a live ship map, a timetable, a shore power simulator that replays any real day under the 2028 or 2030 scenario, and a year summary that adds up every day.</p>
 
   <!-- ===== big picture ===== -->
   <h2 id="picture">1. The big picture</h2>
@@ -165,8 +165,10 @@
       <p>Shows ships_live from the last 30 minutes on an OpenStreetMap background. Filter cards per status, next arrival with ETA, track lines. Refreshes every 60 seconds while the tab is visible.</p></div>
     <div class="card"><span class="tag t-vc">page</span><h3>Timetable</h3>
       <p>Next 7 days of calls from the forecast, cruise only or all ships, with terminal, berth, origin, destination, stay and delay (from call_delays).</p></div>
+    <div class="card"><span class="tag t-vc">page</span><h3>Year summary</h3>
+      <p>Replays every day from 1 January to the chosen day under the same scenario and adds up energy from shore power, fuel not burned, CO₂, NOx, SO₂ and particles avoided, electricity bought, fuel cost avoided and grid peaks, per month and in total.</p></div>
     <div class="card"><span class="tag t-vc">page</span><h3>Shore power simulator</h3>
-      <p>Loads one day (calls, temperature, grid CO₂, prices), then runs the allocation model in the browser with the settings from the scenario panel. Changing a setting recomputes instantly.</p></div>
+      <p>Loads one day (calls, temperature, grid CO₂, prices), then runs the allocation model in the browser with the settings from the scenario panel. Changing a setting recomputes instantly. The model lives in web/model.js, shared with the year summary, and the scenario is remembered in the browser. Reset to most likely restores 2028, 4 points, own terminal, 48 MW, 60% equipped.</p></div>
   </div>
   <div class="grid2" style="margin-top:14px">
     <div class="card"><span class="tag t-loc">laptop</span><h3>Local Python package, portbcn</h3>
