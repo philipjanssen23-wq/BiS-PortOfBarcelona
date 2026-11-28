@@ -109,7 +109,6 @@
     <a href="/timetable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>Timetable</a>
     <a href="/simulator" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="t-full">Shore power simulator</span><span class="t-short">Simulator</span></a>
   </nav>
-  <span class="proto" title="Student project for Esade MiBA, Business in Society. Not an official Port de Barcelona website.">Student prototype</span>
 </header>
 
 <div class="subbar">
@@ -149,6 +148,7 @@
         <div class="ctl">
           <label>Priority rule</label>
           <div class="seg" id="prio"><button data-p="emis" class="on">Most CO₂ saved</button><button data-p="fifo">First come</button></div>
+          <div class="hint">Only changes the result when ships compete for the same point or for grid capacity.</div>
         </div>
         <div class="ctl">
           <label>Grid capacity <b id="capV"></b></label>
@@ -208,6 +208,8 @@
 
 <div class="notes" id="notes"></div>
 <div id="tip"></div>
+
+<footer class="disclaimer">Student prototype for the Esade MiBA course Business in Society, Group 4. Not an official Port de Barcelona website and not operational data. Sources: Port of Barcelona open data, aisstream.io, Open-Meteo, Red Eléctrica.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/config.js"></script>
@@ -493,7 +495,7 @@ function notes(gridCo2){
   if (data.gridCo2 == null) miss.push(`grid CO₂ (${A.gridCo2Fallback} t per MWh assumed)`);
   if (!data.pricesKnown) miss.push("electricity prices (70 EUR per MWh assumed)");
   $("notes").innerHTML = `<b>Data.</b> Cruise calls from Port of Barcelona open data. Hourly temperature from Open-Meteo. Grid CO₂ intensity for this day: ${gridCo2.toFixed(3)} t per MWh, and hourly spot prices, from Red Eléctrica.${miss.length ? " Missing for this day: " + miss.join(", ") + "." : ""}<br>
-  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board: ${A.co2Fuel} t CO₂ and ${A.noxFuel} kg NOx per MWh, fuel cost €${A.fuelEurPerMwh} per MWh. Shore power cost: spot price plus €${A.gridAdderEur} per MWh for network charges. Equipped: confirmed list where known, otherwise the share set in the scenario. In ${year}, ships at terminals that no longer exist are moved to a terminal with a free point. Stays under ${A.minStay} h are exempt, as in FuelEU. Student prototype, not operational data.`;
+  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board: ${A.co2Fuel} t CO₂ and ${A.noxFuel} kg NOx per MWh, fuel cost €${A.fuelEurPerMwh} per MWh. Shore power cost: spot price plus €${A.gridAdderEur} per MWh for network charges. Equipped: confirmed list where known, otherwise the share set in the scenario. In ${year}, ships at terminals that no longer exist are moved to a terminal with a free point. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
 }
 
 /* ---------- controls ---------- */
