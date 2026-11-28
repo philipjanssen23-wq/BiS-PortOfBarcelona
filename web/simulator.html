@@ -56,6 +56,31 @@
   .ctl .seg{display:flex}.ctl .seg button{flex:1}
   .scen-note{grid-column:1/-1;font-size:11.5px;color:var(--ink2);background:#f8fafb;border:1px solid var(--line2);padding:8px 10px;border-radius:8px;line-height:1.5}
   .scen-note b{color:var(--ink)}
+  .scenario{grid-column:1/-1}
+  .scn{display:grid;grid-template-columns:280px minmax(0,1fr);gap:0;align-items:stretch}
+  .scn-year{padding:14px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px;min-width:0;background:#fafbfc}
+  .scn-year .k{font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+  .years{display:flex;gap:6px}
+  .years button{flex:1;font:inherit;font-size:20px;font-weight:700;letter-spacing:-.01em;padding:10px 0;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink2);cursor:pointer;font-variant-numeric:tabular-nums;
+    transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease,transform 160ms var(--ease-out)}
+  .years button.on{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 1px 2px rgba(11,58,91,.3),0 6px 16px -6px rgba(11,58,91,.45)}
+  .years button:active{transform:scale(.97)}
+  .years small{display:block;font-size:11px;font-weight:500;opacity:.75;margin-top:1px}
+  .scn-year p{margin:0;font-size:11.5px;color:var(--ink2);line-height:1.5}
+  .scn-grid{padding:14px 18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 24px;align-content:start}
+  .scn-grid .seg{display:flex}.scn-grid .seg button{flex:1;padding:6px 8px}
+  .ctl label{gap:8px}.ctl label b{white-space:nowrap}
+  .scn-grid .ctl.wide{grid-column:span 2}
+  .chips{display:flex;gap:5px;flex-wrap:wrap}
+  .chips button{font:inherit;font-size:12.5px;font-weight:650;min-width:40px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink3);cursor:pointer;
+    transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease,transform 160ms var(--ease-out)}
+  .chips button.on{background:var(--blue-l);border-color:#b9d3e6;color:var(--navy)}
+  .chips button:active{transform:scale(.95)}
+  .hint{font-size:11px;color:var(--ink3);margin-top:5px;line-height:1.45}
+  .num-in{display:flex;align-items:center;gap:6px}
+  .num-in input{width:84px;font:inherit;font-size:12.5px;font-weight:600;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
+  .num-in span{font-size:11.5px;color:var(--ink3)}
+  @media (max-width:1200px){.scn{grid-template-columns:1fr}.scn-year{border-right:0;border-bottom:1px solid var(--line)}.scn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .gantt{padding:10px 14px 12px}
   svg text{font-family:inherit}
   .legend{display:flex;gap:14px;font-size:11px;color:var(--ink2);padding:0 14px 10px}
@@ -89,7 +114,7 @@
 
 <div class="subbar">
   <h1>Shore power simulator</h1>
-  <span class="desc">Real cruise calls, weather and grid data for any day since 2024</span>
+  <span class="desc">Pick a day: its real cruise calls, weather and grid data are replayed under the chosen scenario</span>
   <div class="right">
     <div class="seg" id="preset">
       <button data-p="peak" class="on">Busiest day 2025</button><button data-p="avg">Typical day</button><button data-p="low">Low season</button>
@@ -100,6 +125,52 @@
 </div>
 
 <main id="main">
+  <section class="panel scenario">
+    <div class="ph"><h2>Scenario</h2><span class="sub">What we assume for the simulated year. The day you pick above provides the ship traffic.</span></div>
+    <div class="scn">
+      <div class="scn-year">
+        <span class="k">Year</span>
+        <div class="years" id="years">
+          <button data-y="2028" class="on">2028<small>4 points</small></button><button data-y="2030">2030<small>5 points</small></button>
+        </div>
+        <p id="yearNote"></p>
+      </div>
+      <div class="scn-grid">
+        <div class="ctl wide">
+          <label>Terminals with a connection point <b id="ptsV"></b></label>
+          <div class="chips" id="pts"></div>
+          <div class="hint">Moll Adossat from 2028: D, E, G, H and the new C. Ships that used A, B, old C or the Moll de Barcelona terminals are moved to a terminal with a free point.</div>
+        </div>
+        <div class="ctl">
+          <label>Points can serve</label>
+          <div class="seg" id="layout"><button data-l="fixed" class="on">Own terminal</button><button data-l="shared">Any terminal</button></div>
+          <div class="hint">Any terminal = central converter with movable connection, our recommendation.</div>
+        </div>
+        <div class="ctl">
+          <label>Priority rule</label>
+          <div class="seg" id="prio"><button data-p="emis" class="on">Most CO₂ saved</button><button data-p="fifo">First come</button></div>
+        </div>
+        <div class="ctl">
+          <label>Grid capacity <b id="capV"></b></label>
+          <input type="range" id="cap" min="5" max="90" step="1">
+        </div>
+        <div class="ctl">
+          <label>Cruise ships equipped <b id="shareV"></b></label>
+          <input type="range" id="share" min="0" max="100" step="5">
+          <div class="hint">Confirmed ships in the database always count as equipped.</div>
+        </div>
+        <div class="ctl">
+          <label>Connect and disconnect <b id="connV">60 min</b></label>
+          <input type="range" id="conn" min="30" max="120" step="15" value="60">
+        </div>
+        <div class="ctl">
+          <label>Costs per MWh</label>
+          <div class="num-in"><input type="number" id="fuelEur" min="0" step="5" aria-label="Fuel cost per MWh"><span>fuel</span><input type="number" id="adderEur" min="0" step="5" aria-label="Network charges per MWh"><span>grid fees</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="kpis" id="kpis"></section>
 
   <section class="panel calls-panel">
@@ -121,38 +192,6 @@
   </section>
 
   <aside class="side">
-    <section class="panel">
-      <div class="ph"><h2>Scenario</h2><span class="sub">Infrastructure and assumptions</span></div>
-      <div class="controls">
-        <div class="ctl full">
-          <div class="seg" id="scen">
-            <button data-s="today" class="on">Today</button><button data-s="plan">Port plan 2030</button><button data-s="ours">Our proposal 2028</button>
-          </div>
-        </div>
-        <div class="scen-note" id="scenNote"></div>
-        <div class="ctl">
-          <label>Grid capacity <b id="capV"></b></label>
-          <input type="range" id="cap" min="5" max="80" step="1">
-        </div>
-        <div class="ctl">
-          <label>Connect and disconnect <b id="connV">60 min</b></label>
-          <input type="range" id="conn" min="30" max="120" step="15" value="60">
-        </div>
-        <div class="ctl full">
-          <label>Which ships can plug in</label>
-          <div class="seg" id="ready"><button data-r="today" class="on">Equipped today (estimate)</button><button data-r="all">All ships (FuelEU 2030)</button></div>
-        </div>
-        <div class="ctl" id="shareCtl">
-          <label>Share equipped, if unknown <b id="shareV">50%</b></label>
-          <input type="range" id="share" min="0" max="100" step="5" value="50">
-        </div>
-        <div class="ctl">
-          <label>Priority rule</label>
-          <div class="seg" id="prio"><button data-p="emis" class="on">Most CO₂ saved</button><button data-p="fifo">First come</button></div>
-        </div>
-      </div>
-    </section>
-
     <section class="panel">
       <div class="ph"><h2>Connection schedule</h2><span class="sub" id="ganttSub"></span></div>
       <div class="gantt"><svg id="gantt" width="100%"></svg></div>
@@ -189,19 +228,17 @@ const A = {
 // GT estimated from length when the register has no value: GT = 0.00251 x L^3.1 (fit on 20 cruise ships, median error about 12%)
 const gtFromLength = L => Math.round(0.00251 * Math.pow(L, 3.1));
 
-/* Scenarios. Port plan terminals are our assumption until the port confirms (see email). */
-const SCEN = {
-  today: { label: "Today", cap: 12, points: ["H"],
-    note: "<b>Today (2026 to 2027).</b> One connection point at Terminal H, the first one the port is building. Only ships at that terminal can connect." },
-  plan:  { label: "Port plan 2030", cap: 40, points: ["H", "E", "A", "B", "D"],
-    note: "<b>Port plan 2030.</b> Five fixed connection points, assumed at the five busiest cruise terminals (H, E, A, B, D). A ship can only use the point at its own terminal. To confirm with the port." },
-  ours:  { label: "Our proposal 2028", cap: 60, points: null,
-    note: "<b>Our proposal 2028.</b> One central converter feeding connection points at every cruise berth. Any ship at any terminal can connect; the only limit is the converter and grid capacity." },
+/* Years. Terminals and defaults are our assumptions (4 points in 2028, 5 in 2030), to confirm with the port. */
+const FUTURE_TERMINALS = ["C", "D", "E", "G", "H"];          // Moll Adossat after the reorganisation
+const YEARS = {
+  2028: { points: ["D", "E", "G", "H"], cap: 48, share: 60,
+    note: "Four connection points: H (MSC, the first one), G (new Royal Caribbean terminal) and D, E. The new terminal C opens this year without a point yet." },
+  2030: { points: ["C", "D", "E", "G", "H"], cap: 60, share: 100,
+    note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped." },
 };
-
 /* ---------- state ---------- */
 const $ = id => document.getElementById(id);
-let day = null, scen = "today", cap = SCEN.today.cap, conn = 60, readyMode = "today", share = 50, prio = "emis", filt = "all", selected = null;
+let year = 2028, points = new Set(YEARS[2028].points), layout = "fixed", cap = YEARS[2028].cap, share = YEARS[2028].share, conn = 60, prio = "emis", filt = "all", selected = null;
 let data = null, cruiseDays = [];
 const tz = "Europe/Madrid";
 const tip = $("tip");
@@ -277,58 +314,54 @@ function prepare(){
     const gtEst = !r.gt;
     const gt = r.gt || (c.length_m ? gtFromLength(c.length_m) : 50000);
     let ready, readySrc;
-    if (readyMode === "all") { ready = true; readySrc = "FuelEU 2030 view"; }
-    else if (r.ops_ready != null) { ready = r.ops_ready; readySrc = r.source || "confirmed"; }
-    else if (r.built) { ready = r.built >= 2017; readySrc = `built ${r.built}`; }
-    else { ready = (hash(c.imo || i) % 100) < share; readySrc = "estimate"; }
+    if (r.ops_ready != null) { ready = r.ops_ready || share >= 100; readySrc = r.source || "confirmed"; }
+    else { ready = (hash(c.imo || i) % 100) < share; readySrc = `assumed share ${share}%`; }
     const tAt = h => data.temps[Math.max(0, Math.min(23, Math.floor(h)))] ?? 20;
     const hrs = []; for (let h = Math.floor(a); h < Math.ceil(b); h++) hrs.push(tAt(h));
     const avgT = hrs.length ? hrs.reduce((x, y) => x + y, 0) / hrs.length : 20;
     const kwAt = t => gt * A.kwPerGt * (1 + A.tempSlope * Math.max(0, t - 20));
     const kw = kwAt(avgT);
     return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, readySrc, avgT, kw, kwAt, tAt,
-      term: (c.terminal || "?").toUpperCase(), co2h: kw / 1000 * A.co2Fuel, noxh: kw / 1000 * A.noxFuel };
+      term: (c.terminal || "?").toUpperCase(), moved: !FUTURE_TERMINALS.includes((c.terminal || "?").toUpperCase()), co2h: kw / 1000 * A.co2Fuel, noxh: kw / 1000 * A.noxFuel };
   });
 }
 
 function allocate(calls){
-  const cw = conn / 60, sc = SCEN[scen];
+  const cw = conn / 60;
   const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
   res.forEach(c => { if (!c.ready) c.reason = "Not equipped"; else if (c.stay < A.minStay) c.reason = "Stay under 2 h"; });
   const order = res.filter(c => !c.reason);
   if (prio === "emis") order.sort((x, y) => (y.kw * (y.b - y.a - 2 * cw)) - (x.kw * (x.b - x.a - 2 * cw)));
   else order.sort((x, y) => x.a0 - y.a0);
-  // lanes: fixed points (one per terminal) or one lane per berth in our proposal
-  const lanes = sc.points ? sc.points.map(t => ({ term: t, use: [] })) : [];
+  // ships at their own terminal first, so moved ships do not take their point
+  if (layout === "fixed") order.sort((x, y) => x.moved - y.moved);
+  const lanes = FUTURE_TERMINALS.filter(t => points.has(t)).map(t => ({ term: t, use: [] }));
   const load = new Array(96).fill(0);
   for (const c of order){
-    const s = c.a0 + cw, e = c.b0 - cw;                     // connected window (may extend beyond this day)
+    const s = c.a0 + cw, e = c.b0 - cw;
     if (e - s <= 0) { c.reason = "Stay too short"; continue; }
     const vs = Math.max(0, s), ve = Math.min(24, e);
     if (ve <= vs) { c.reason = "Connected outside this day"; continue; }
+    const free = l => l.use.every(u => e <= u.s || s >= u.e);
+    let cand;
+    if (layout === "shared" || c.moved) cand = lanes;
+    else cand = lanes.filter(l => l.term === c.term);
+    if (!cand.length) { c.reason = `No point at terminal ${c.term}`; continue; }
+    const lane = cand.find(free);
+    if (!lane) { c.reason = cand.length > 1 ? "All points busy" : "Point busy with another ship"; continue; }
     const si = Math.floor(vs * 4), ei = Math.ceil(ve * 4);
     let gridOK = true;
     for (let k = si; k < ei; k++) if (load[k] + c.kwAt(c.tAt(k / 4)) / 1000 > cap + 1e-9) { gridOK = false; break; }
-    let lane;
-    if (sc.points) {
-      const mine = lanes.filter(l => l.term === c.term);
-      if (!mine.length) { c.reason = `No connection point at terminal ${c.term}`; continue; }
-      lane = mine.find(l => l.use.every(u => e <= u.s || s >= u.e));
-      if (!lane) { c.reason = "Point busy with another ship"; continue; }
-    } else {
-      lane = lanes.find(l => l.use.every(u => e <= u.s || s >= u.e));
-      if (!lane) { lane = { term: null, use: [] }; lanes.push(lane); }
-    }
     if (!gridOK) { c.reason = "Grid capacity reached"; continue; }
-    lane.use.push({ s, e }); c.lane = lanes.indexOf(lane); c.s = s; c.e = e;
+    lane.use.push({ s, e }); c.lane = lanes.indexOf(lane); c.laneTerm = lane.term; c.s = s; c.e = e;
     for (let k = si; k < ei; k++) load[k] += c.kwAt(c.tAt(k / 4)) / 1000;
   }
   return { res, load, lanes };
 }
 
 /* ---------- render ---------- */
-const short = r => r.replace(/^No connection point at terminal (.+)$/, "no point at $1").replace("Point busy with another ship", "point busy")
-  .replace("Grid capacity reached", "grid full").replace("Stay under 2 h", "under 2 h").replace("Stay too short", "too short").replace("Connected outside this day", "other day");
+const short = r => r.replace(/^No point at terminal (.+)$/, "no point at $1").replace("Point busy with another ship", "point busy")
+  .replace("Grid capacity reached", "grid full").replace("All points busy", "all points busy").replace("Stay under 2 h", "under 2 h").replace("Stay too short", "too short").replace("Connected outside this day", "other day");
 function render(){
   if (!data) return;
   const calls = prepare();
@@ -351,7 +384,7 @@ function render(){
   const peak = Math.max(0, ...load);
   const pct = res.length ? Math.round(connected.length / res.length * 100) : 0;
   const k = [
-    ["Cruise calls", res.length, `${ready.length} can plug in`, true],
+    ["Cruise calls", res.length, `${ready.length} can plug in, as in ${year}`, true],
     ["Connected", `${connected.length} of ${ready.length}`, "ships that can plug in"],
     ["Calls on shore power", pct + "%", `<span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`],
     ["Shore power used", mwh.toFixed(0) + " MWh", `${Math.round(elecH / Math.max(berthH, 1e-9) * 100)}% of hours at berth`],
@@ -370,12 +403,12 @@ function render(){
   const otherDay = iso => { const s = new Date(iso).toLocaleDateString("en-GB", {timeZone: tz, day: "numeric", month: "short"}); return s !== new Date(data.day + "T12:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "short"}) ? `<div class="muted">${s}</div>` : ""; };
   $("tbody").innerHTML = rows.length ? rows.map(c => {
     let st;
-    if (c.lane !== null) st = `<span class="tag t-plug">${SCEN[scen].points ? "Point " + c.term : "Berth " + (c.lane + 1)}</span> <span class="muted">${fmtH(Math.max(0, c.s))} to ${fmtH(Math.min(24, c.e))}</span>`;
+    if (c.lane !== null) st = `<span class="tag t-plug">Point ${c.laneTerm}</span> <span class="muted">${fmtH(Math.max(0, c.s))} to ${fmtH(Math.min(24, c.e))}</span>`;
     else if (c.ready) st = `<span class="tag t-wait" title="${esc(c.reason)}">On fuel, ${esc(short(c.reason))}</span>`;
     else st = `<span class="tag t-no" title="${esc(c.readySrc)}">Not equipped</span>`;
     return `<tr class="row ${selected === c.id ? "sel" : ""}" data-id="${c.id}">
       <td><div class="ship clip" title="${esc(c.ship)}">${esc(title(c.ship))}</div><div class="muted clip" title="${esc(c.operator || c.agent || "")}">${c.length_m ? Math.round(c.length_m) + " m, " : ""}${esc(title(c.from_port_name) || "?")} to ${esc(title(c.to_port_name) || "?")}</div></td>
-      <td>${esc(c.term)}</td>
+      <td>${esc(c.term)}${c.moved ? `<div class="muted" title="This terminal no longer exists in ${year}">moved</div>` : ""}</td>
       <td>${tLocal(c.eta)}${otherDay(c.eta)}</td><td>${tLocal(c.etd)}${otherDay(c.etd)}</td>
       <td class="num">${c.stay.toFixed(1)} h</td>
       <td class="num">${c.avgT.toFixed(0)} °C</td>
@@ -386,14 +419,17 @@ function render(){
   document.querySelectorAll("tr.row").forEach(tr => tr.onclick = () => { const id = +tr.dataset.id; selected = selected === id ? null : id; render(); });
 
   drawGantt(res, lanes); drawLoad(load);
-  $("ganttSub").textContent = SCEN[scen].points ? `${SCEN[scen].points.length} fixed points` : `${lanes.length} berths in use`;
+  $("ganttSub").textContent = `${lanes.length} connection points in ${year}`;
   const uns = res.filter(c => c.ready && c.lane === null);
   $("unserved").innerHTML = uns.length
-    ? `<b>Ships that could plug in but stay on fuel (${uns.length})</b><ul>${uns.map(c => `<li>${esc(title(c.ship))}: ${esc(c.reason.toLowerCase())}</li>`).join("")}</ul>`
+    ? `<b>Ships that could plug in but stay on fuel (${uns.length})</b><ul>${uns.map(c => `<li>${esc(title(c.ship))}: ${esc(c.reason.charAt(0).toLowerCase() + c.reason.slice(1))}</li>`).join("")}</ul>`
     : (ready.length ? `<b style="color:var(--green)">Every ship that can plug in is connected.</b>` : "");
-  $("scenNote").innerHTML = SCEN[scen].note;
+  $("yearNote").textContent = YEARS[year].note;
   $("capV").textContent = cap + " MW"; $("cap").value = cap;
-  $("shareCtl").style.display = readyMode === "all" ? "none" : "";
+  $("shareV").textContent = share + "%"; $("share").value = share;
+  $("ptsV").textContent = points.size + (points.size === 1 ? " point" : " points");
+  $("pts").innerHTML = FUTURE_TERMINALS.map(t => `<button data-t="${t}" class="${points.has(t) ? "on" : ""}" aria-pressed="${points.has(t)}">${t}</button>`).join("");
+  $("fuelEur").value = A.fuelEurPerMwh; $("adderEur").value = A.gridAdderEur;
   notes(gridCo2);
 }
 
@@ -407,7 +443,7 @@ function drawGantt(res, lanes){
   for (let i = 0; i < n; i++){
     const y = top + i * rowH, ln = lanes[i];
     s += `<rect x="${L}" y="${y + 4}" width="${W - L - R}" height="${rowH - 8}" rx="3" fill="#f8fafb" stroke="#eef1f4"/>`;
-    s += `<text x="0" y="${y + rowH / 2 + 4}" font-size="11.5" fill="#4a5866" font-weight="600">${ln ? (ln.term ? "Point " + ln.term : "Berth " + (i + 1)) : "No ships"}</text>`;
+    s += `<text x="0" y="${y + rowH / 2 + 4}" font-size="11.5" fill="#4a5866" font-weight="600">${ln ? "Point " + ln.term : "No points"}</text>`;
   }
   const cw = conn / 60;
   res.filter(c => c.lane !== null).forEach(c => {
@@ -457,19 +493,23 @@ function notes(gridCo2){
   if (data.gridCo2 == null) miss.push(`grid CO₂ (${A.gridCo2Fallback} t per MWh assumed)`);
   if (!data.pricesKnown) miss.push("electricity prices (70 EUR per MWh assumed)");
   $("notes").innerHTML = `<b>Data.</b> Cruise calls from Port of Barcelona open data. Hourly temperature from Open-Meteo. Grid CO₂ intensity for this day: ${gridCo2.toFixed(3)} t per MWh, and hourly spot prices, from Red Eléctrica.${miss.length ? " Missing for this day: " + miss.join(", ") + "." : ""}<br>
-  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board: ${A.co2Fuel} t CO₂ and ${A.noxFuel} kg NOx per MWh, fuel cost €${A.fuelEurPerMwh} per MWh. Shore power cost: spot price plus €${A.gridAdderEur} per MWh for network charges. Equipped today: confirmed list where known, otherwise built 2017 or later, otherwise the share set above. Stays under ${A.minStay} h are exempt, as in FuelEU. Student prototype, not operational data.`;
+  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board: ${A.co2Fuel} t CO₂ and ${A.noxFuel} kg NOx per MWh, fuel cost €${A.fuelEurPerMwh} per MWh. Shore power cost: spot price plus €${A.gridAdderEur} per MWh for network charges. Equipped: confirmed list where known, otherwise the share set in the scenario. In ${year}, ships at terminals that no longer exist are moved to a terminal with a free point. Stays under ${A.minStay} h are exempt, as in FuelEU. Student prototype, not operational data.`;
 }
 
 /* ---------- controls ---------- */
 const segWire = (id, attr, fn) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$(id).children].forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset[attr]); };
-segWire("scen", "s", v => { scen = v; cap = SCEN[v].cap; selected = null; render(); });
-segWire("ready", "r", v => { readyMode = v; render(); });
+$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$("years").children].forEach(x => x.classList.toggle("on", x === b));
+  year = +b.dataset.y; const Y = YEARS[year]; points = new Set(Y.points); cap = Y.cap; share = Y.share; selected = null; render(); };
+$("pts").onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t; points.has(t) ? points.delete(t) : points.add(t); render(); };
+segWire("layout", "l", v => { layout = v; render(); });
 segWire("prio", "p", v => { prio = v; render(); });
 segWire("filter", "f", v => { filt = v; render(); });
 segWire("preset", "p", v => { selected = null; loadDay(presetDay(v)); });
 $("cap").oninput = e => { cap = +e.target.value; render(); };
 $("conn").oninput = e => { conn = +e.target.value; $("connV").textContent = conn + " min"; render(); };
-$("share").oninput = e => { share = +e.target.value; $("shareV").textContent = share + "%"; render(); };
+$("share").oninput = e => { share = +e.target.value; render(); };
+$("fuelEur").onchange = e => { A.fuelEurPerMwh = Math.max(0, +e.target.value || 0); render(); };
+$("adderEur").onchange = e => { A.gridAdderEur = Math.max(0, +e.target.value || 0); render(); };
 $("date").onchange = e => { if (!e.target.value) return; [...$("preset").children].forEach(x => x.classList.remove("on")); selected = null; loadDay(e.target.value); };
 let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 120); });
 

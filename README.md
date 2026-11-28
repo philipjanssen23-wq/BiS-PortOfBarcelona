@@ -132,5 +132,8 @@ aisstream.io (live AIS) ──────┘   (pg_cron schedules)             
 - **Ships:** `ships_ref` (GT, year built, shore power equipped). Filled from the port ship register when the portal is online.
   The team can add confirmed equipped ships by hand in the Supabase table editor: set `ops_ready = true` and `source`.
   Without a GT value, GT is estimated from length: GT = 0.00251 x L^3.1 (fit on 20 cruise ships, median error about 12%).
-- **Scenarios:** Today (one point at Terminal H), Port plan 2030 (five fixed points, terminals assumed), Our proposal 2028
-  (central converter, any berth). Assumptions are listed at the top of the script in `web/simulator.html`.
+- **Scenario panel:** year 2028 (4 connection points: D, E, G, H) or 2030 (5 points: C, D, E, G, H), our assumption
+  based on the Moll Adossat plan (7 cruise terminals reduced to 5) and to confirm with the port. Adjustable: which terminals
+  have a point, own terminal only or any terminal (central converter), grid capacity, share of ships equipped,
+  connect and disconnect time, priority rule, fuel cost and grid fees. Ships that used terminals that no longer exist
+  (A, B, old C, Moll de Barcelona) are moved to a terminal with a free point. Pick any day since 2024 to replay its traffic.
