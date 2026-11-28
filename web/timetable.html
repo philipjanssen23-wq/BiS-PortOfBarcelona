@@ -3,91 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Timetable – Port de Barcelona (student prototype)</title>
-<link rel="stylesheet" href="common.css">
+<title>Timetable – Port de Barcelona shore power (student prototype)</title>
+<link rel="icon" href="/assets/port-barcelona.svg">
+<link rel="stylesheet" href="/common.css">
 <style>
-  main{max-width:1180px;margin:0 auto;padding:18px 20px 40px}
-  .bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}
-  .bar h1{font-size:18px;margin:0;font-weight:600}
-  .seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
-  .seg button{border:0;background:#fff;padding:6px 12px;font:inherit;font-size:12.5px;color:var(--ink2);cursor:pointer}
-  .seg button.on{background:var(--navy);color:#fff}
-  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
-  .kpi{border:1px solid var(--line);border-radius:6px;padding:10px 12px}
-  .kpi .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
-  .kpi .l{font-size:11.5px;color:var(--ink3)}
+  main{max-width:1200px;margin:0 auto;padding:20px 20px 48px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 15px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .kpi .v{font-size:26px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+  .kpi .l{font-size:12px;color:var(--ink3);margin-top:3px}
+  .kpi.accent{background:linear-gradient(180deg,#0f4a72,#0b3a5b);border-color:#0b3a5b;color:#fff}
+  .kpi.accent .l{color:rgba(255,255,255,.75)}
+  /* first paint only: short, staggered entrance */
+  .kpis.enter .kpi{animation:rise 320ms var(--ease-out) both}
+  .kpis.enter .kpi:nth-child(2){animation-delay:40ms}.kpis.enter .kpi:nth-child(3){animation-delay:75ms}.kpis.enter .kpi:nth-child(4){animation-delay:100ms}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}}
+  @media (prefers-reduced-motion:reduce){.kpis.enter .kpi{animation:none}}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.04)}
   table{width:100%;border-collapse:collapse;font-size:12.5px}
-  th{text-align:left;font-weight:600;color:var(--ink3);font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
-  td{padding:7px 8px;border-bottom:1px solid #eef1f4;vertical-align:top}
-  td.num{text-align:right;font-variant-numeric:tabular-nums}
-  tr.day td{background:#f8fafb;font-weight:600;color:var(--ink2);font-size:12px;padding-top:9px}
+  th{text-align:left;font-weight:650;color:var(--ink3);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding:10px 12px;border-bottom:1px solid var(--line);background:#fafbfc;position:sticky;top:0;z-index:1}
+  td{padding:9px 12px;border-bottom:1px solid var(--line2);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.day td{background:#f6f8fa;font-weight:650;color:var(--ink2);font-size:12px;padding:8px 12px;border-bottom:1px solid var(--line)}
+  tr.day td span{font-weight:500;color:var(--ink3);margin-left:6px}
+  @media (hover:hover) and (pointer:fine){tbody tr:not(.day):hover td{background:#f8fafc}}
+  tr.now td:first-child{box-shadow:inset 3px 0 0 var(--arr)}
+  .time{font-weight:600;font-variant-numeric:tabular-nums}
   .s{color:var(--ink3);font-size:11.5px}
-  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:3px;background:#eef3f7;color:var(--ink2)}
-  .tag.live{background:#e5f3ec;color:var(--arr)}
-  .late{color:var(--late);font-weight:600}.early{color:var(--arr);font-weight:600}
-  .empty{padding:20px;color:var(--ink3)}
-  @media (max-width:800px){.kpis{grid-template-columns:repeat(2,1fr)}.hide-m{display:none}}
+  .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#eef2f6;color:var(--ink2)}
+  .tag.live{background:#e6f4ec;color:var(--arr)}
+  .late{color:var(--late);font-weight:650}.early{color:var(--arr);font-weight:650}
+  .empty{padding:28px;text-align:center;color:var(--ink3)}
+  @media (max-width:860px){.kpis{grid-template-columns:repeat(2,1fr)}.hide-m{display:none}.subbar .desc{display:none}}
 </style>
 </head>
 <body>
-<header>
-  <div><b>Timetable · Port de Barcelona</b><br><span>Next 7 days · Port of Barcelona open data, refreshed hourly</span></div>
-  <nav><a href="/">Live map</a><a class="on" href="/timetable.html">Timetable</a><a href="/simulator.html">Shore power simulator</a></nav>
+<header class="site">
+  <a class="brand" href="/" aria-label="Home">
+    <img class="logo-port" src="/assets/port-barcelona.svg" alt="Port de Barcelona">
+    <span class="brand-sep"></span>
+    <img class="logo-esade" src="/assets/esade.png" alt="Esade">
+  </a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Live map</a>
+    <a href="/timetable" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>Timetable</a>
+    <a href="/simulator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="t-full">Shore power simulator</span><span class="t-short">Simulator</span></a>
+  </nav>
+  <span class="proto" title="Student project · Esade MiBA, Business in Society. Not an official Port de Barcelona website.">Student prototype</span>
 </header>
-<main>
-  <div class="bar">
-    <div class="seg" id="seg">
-      <button data-f="cruise" class="on">Cruise ships</button><button data-f="all">All ships</button>
-    </div>
-    <span class="src" id="src">loading…</span>
+
+<div class="subbar">
+  <h1>Port calls · next 7 days</h1>
+  <span class="desc">Port of Barcelona open data, refreshed hourly · times in Barcelona time</span>
+  <div class="right">
+    <div class="seg" id="seg"><button data-f="cruise" class="on">Cruise ships</button><button data-f="all">All ships</button></div>
+    <span class="live" id="live"><i></i><span id="src">Loading…</span></span>
   </div>
-  <div class="kpis" id="kpis"></div>
-  <table>
-    <thead><tr><th>Ship</th><th>Terminal · berth</th><th class="hide-m">From → to</th><th>Arrival</th><th>Departure</th><th class="num">Stay</th><th class="num">Delay</th><th class="hide-m">Status</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
+</div>
+
+<main>
+  <div class="kpis enter" id="kpis"></div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Ship</th><th>Terminal · berth</th><th class="hide-m">From → to</th><th>Arrival</th><th>Departure</th><th class="num">Stay</th><th class="num">Delay</th><th class="hide-m">Status</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
 </main>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
+<script src="/config.js"></script>
 <script>
 const sb = supabase.createClient(PORTBCN.url, PORTBCN.key);
 let calls = [], delays = {}, filter = "cruise";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const tz = {timeZone: "Europe/Madrid"};
 const t = d => d ? new Date(d).toLocaleTimeString("en-GB", {...tz, hour:"2-digit", minute:"2-digit"}) : "–";
-const day = d => new Date(d).toLocaleDateString("en-GB", {...tz, weekday:"long", day:"numeric", month:"long"});
-const sameDay = (a, b) => a && b && day(a) === day(b);
-const title = s => String(s ?? "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+const dayKey = d => new Date(d).toLocaleDateString("en-GB", {...tz, weekday:"long", day:"numeric", month:"long"});
+const title = s => String(s ?? "").toLowerCase().replace(/(^|[\s\-/(])\p{L}/gu, c => c.toUpperCase());
+const terminal = c => c.terminal_name ? title(c.terminal_name.replace("ADOSSAT/", "Adossat · ").replace("BARCELONA/", "")) : (c.terminal || "–");
 
 function render(){
   const list = calls.filter(c => filter === "all" || c.is_cruise);
   const now = Date.now();
-  const inPort = list.filter(c => Date.parse(c.eta) <= now && Date.parse(c.etd) > now).length;
+  const atBerth = c => Date.parse(c.eta) <= now && Date.parse(c.etd) > now;
+  const inPort = list.filter(atBerth).length;
   const next24 = list.filter(c => Date.parse(c.eta) > now && Date.parse(c.eta) < now + 864e5).length;
-  const late = list.filter(c => (delays[c.call_id]?.arrival_delay_min ?? 0) > 15).length;
   const hrs = list.reduce((a, c) => a + (c.hours_at_berth || 0), 0);
+  const what = filter === "cruise" ? "cruise calls" : "ship calls";
   document.getElementById("kpis").innerHTML = [
-    [list.length, `${filter === "cruise" ? "cruise" : "ship"} calls, next 7 days`], [inPort, "at berth now"],
-    [next24, "arriving in next 24 h"], [Math.round(hrs).toLocaleString(), "hours at berth (7 days)"],
-  ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+    [list.length, `${what}, next 7 days`, true], [inPort, "at berth right now"],
+    [next24, "arriving in the next 24 h"], [Math.round(hrs).toLocaleString("en-GB") + " h", "time at berth (7 days)"],
+  ].map(([v, l, a]) => `<div class="kpi${a ? " accent" : ""}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+
   let html = "", cur = null;
   list.forEach(c => {
-    const d = day(c.eta);
-    if (d !== cur) { cur = d; html += `<tr class="day"><td colspan="8">${d}</td></tr>`; }
-    const dl = delays[c.call_id];
-    const dm = dl?.arrival_delay_min;
-    const delay = dm == null || Math.abs(dm) <= 15 ? `<span class="s">on time</span>`
+    const d = dayKey(c.eta);
+    if (d !== cur) {
+      cur = d;
+      const n = list.filter(x => dayKey(x.eta) === d).length;
+      html += `<tr class="day"><td colspan="8">${d}<span>${n} ${n === 1 ? "call" : "calls"}</span></td></tr>`;
+    }
+    const dm = delays[c.call_id]?.arrival_delay_min;
+    const delay = dm == null ? `<span class="s">–</span>` : Math.abs(dm) <= 15 ? `<span class="s">on time</span>`
       : `<span class="${dm > 0 ? "late" : "early"}">${dm > 0 ? "+" : ""}${Math.round(dm)} min</span>`;
-    const live = Date.parse(c.eta) <= now && Date.parse(c.etd) > now;
-    html += `<tr>
-      <td><b>${esc(c.ship)}</b><div class="s">${esc(c.operator || c.agent || "")}${c.length_m ? " · " + c.length_m + " m" : ""}${filter === "all" ? " · " + esc(c.ship_type || "") : ""}</div></td>
-      <td>${esc(c.terminal_name ? title(c.terminal_name.replace("ADOSSAT/", "Adossat · ").replace("BARCELONA/", "")) : c.terminal || "")}<div class="s">berth ${esc(c.berth || "–")}</div></td>
-      <td class="hide-m">${esc(title(c.from_port_name) || "–")} → ${esc(title(c.to_port_name) || "–")}</td>
-      <td>${t(c.eta)}</td>
-      <td>${t(c.etd)}${sameDay(c.eta, c.etd) ? "" : `<div class="s">${c.etd ? new Date(c.etd).toLocaleDateString("en-GB", {...tz, weekday:"short", day:"numeric"}) : ""}</div>`}</td>
+    const live = atBerth(c);
+    const etdDay = c.etd && dayKey(c.etd) !== d ? `<div class="s">${new Date(c.etd).toLocaleDateString("en-GB", {...tz, weekday:"short", day:"numeric"})}</div>` : "";
+    html += `<tr class="${live ? "now" : ""}">
+      <td><b>${esc(c.ship)}</b><div class="s">${esc(c.operator || c.agent || "")}${c.length_m ? " · " + Math.round(c.length_m) + " m" : ""}${filter === "all" && c.ship_type ? " · " + esc(c.ship_type) : ""}</div></td>
+      <td>${esc(terminal(c))}<div class="s">berth ${esc(c.berth || "–")}</div></td>
+      <td class="hide-m">${esc(title(c.from_port_name) || "–")} <span class="s">→</span> ${esc(title(c.to_port_name) || "–")}</td>
+      <td class="time">${t(c.eta)}</td>
+      <td class="time">${t(c.etd)}${etdDay}</td>
       <td class="num">${c.hours_at_berth != null ? (+c.hours_at_berth).toFixed(1) + " h" : "–"}</td>
-      <td class="num">${dl ? delay : "<span class='s'>–</span>"}</td>
-      <td class="hide-m">${live ? `<span class="tag live">at berth</span>` : `<span class="tag">${esc(c.call_status || "planned")}</span>`}</td></tr>`;
+      <td class="num">${delay}</td>
+      <td class="hide-m">${live ? `<span class="tag live">At berth</span>` : `<span class="tag">${esc(c.call_status || "Planned")}</span>`}</td></tr>`;
   });
   document.getElementById("rows").innerHTML = html || `<tr><td colspan="8" class="empty">No calls in the next 7 days.</td></tr>`;
 }
@@ -99,16 +131,21 @@ async function load(){
     sb.from("call_delays").select("call_id,arrival_delay_min,departure_delay_min"),
     sb.from("sync_runs").select("finished_at").eq("job","port").eq("ok", true).order("started_at",{ascending:false}).limit(1),
   ]);
-  if (error) { document.getElementById("src").textContent = "Database not reachable"; return; }
+  const live = document.getElementById("live"), src = document.getElementById("src");
+  if (error) { src.textContent = "Database not reachable"; live.classList.add("stale"); return; }
   calls = data || []; delays = Object.fromEntries((dl || []).map(d => [d.call_id, d]));
   const r = runs && runs[0];
-  document.getElementById("src").textContent = r ? `Updated ${new Date(r.finished_at).toLocaleString("en-GB", {...tz, day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}` : "";
+  const tt = r ? new Date(r.finished_at) : null;
+  live.classList.toggle("stale", !tt || Date.now() - tt > 3 * 3600e3);
+  src.textContent = tt ? `Updated ${tt.toLocaleString("en-GB", {...tz, day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}` : "Waiting for data";
   render();
+  setTimeout(() => document.getElementById("kpis").classList.remove("enter"), 600);
 }
 document.getElementById("seg").onclick = e => {
-  if (!e.target.dataset.f) return;
-  filter = e.target.dataset.f;
-  [...e.currentTarget.children].forEach(b => b.classList.toggle("on", b === e.target));
+  const b = e.target.closest("button");
+  if (!b) return;
+  filter = b.dataset.f;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle("on", x === b));
   render();
 };
 load(); setInterval(() => { if (document.visibilityState === "visible") load(); }, 300000);
