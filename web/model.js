@@ -96,6 +96,7 @@
     res.forEach(c => { if (!c.ready) c.reason = "Not equipped"; else if (c.stay < A.minStay) c.reason = "Stay under 2 h"; });
     const order = res.filter(c => !c.reason);
     if (S.prio === "emis") order.sort((x, y) => (y.kw * (y.b - y.a - 2 * cw)) - (x.kw * (x.b - x.a - 2 * cw)));
+    else if (S.prio === "worst") order.sort((x, y) => (x.kw * (x.b - x.a - 2 * cw)) - (y.kw * (y.b - y.a - 2 * cw)));
     else order.sort((x, y) => x.a0 - y.a0);
     if (S.layout === "fixed") order.sort((x, y) => x.moved - y.moved);          // own-terminal ships first
     const lanes = FUTURE_TERMINALS.filter(t => pts.has(t)).map(t => ({ term: t, use: [] }));
@@ -157,6 +158,96 @@
     return { res, load, lanes, m: metrics(res, load, D, S) };
   }
 
-  window.PBModel = { A, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
+  /* ---------- best and worst possible allocation for one day ----------
+     Tries every set of equipped ships that could be connected (up to 15 candidates a day, otherwise a greedy rule).
+     best:  the set that puts the most energy on shore power.
+     worst: the set with the least energy among sets that leave no point idle while an equipped ship waits for it
+            (nobody is turned away from a free point, but nobody plans who gets which point). */
+  function optimizeDay(D, S, mode) {
+    const calls = prepare(D, S);
+    const cw = S.conn / 60, pts = new Set(S.points);
+    const lanesT = FUTURE_TERMINALS.filter(t => pts.has(t));
+    const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
+    res.forEach(c => { if (!c.ready) c.reason = "Not equipped"; else if (c.stay < A.minStay) c.reason = "Stay under 2 h"; });
+    const cand = [];
+    for (const c of res) {
+      if (c.reason) continue;
+      const s = c.a0 + cw, e = c.b0 - cw;
+      if (e - s <= 0) { c.reason = "Stay too short"; continue; }
+      const vs = Math.max(0, s), ve = Math.min(24, e);
+      if (ve <= vs) { c.reason = "Connected outside this day"; continue; }
+      const allowed = [];
+      lanesT.forEach((t, i) => { if (S.layout === "shared" || c.moved || t === c.term) allowed.push(i); });
+      if (!allowed.length) { c.reason = `No point at terminal ${c.term}`; continue; }
+      const si = Math.floor(vs * 4), ei = Math.ceil(ve * 4), slots = [];
+      let w = 0;
+      for (let k = si; k < ei; k++) { const mw = c.kwAt(c.tAt(k / 4)) / 1000; slots.push(mw); w += mw * 0.25; }
+      cand.push({ c, s, e, si, slots, w, allowed, peak: Math.max(...slots) });
+    }
+    cand.sort((x, y) => x.s - y.s);
+    const n = cand.length;
+    // can this set of ships all be connected? returns lane per ship or null.
+    // Ships tied to their own terminal go first; ships that may use any point are then tried on every free point.
+    const L = lanesT.length;
+    function assign(mask) {
+      const occ = Array.from({ length: L }, () => []), lanes = new Array(n).fill(-1);
+      const free = (l, x) => occ[l].every(u => x.e <= u[0] + 1e-9 || x.s >= u[1] - 1e-9);
+      let peakSum = 0;
+      const flex = [];
+      for (let i = 0; i < n; i++) {
+        if (!(mask >> i & 1)) continue;
+        const x = cand[i]; peakSum += x.peak;
+        if (x.allowed.length === 1) { const l = x.allowed[0]; if (!free(l, x)) return null; occ[l].push([x.s, x.e]); lanes[i] = l; }
+        else flex.push(i);
+      }
+      function place(k) {
+        if (k === flex.length) return true;
+        const i = flex[k], x = cand[i];
+        for (const l of x.allowed) if (free(l, x)) { occ[l].push([x.s, x.e]); lanes[i] = l; if (place(k + 1)) return true; occ[l].pop(); lanes[i] = -1; }
+        return false;
+      }
+      if (!place(0)) return null;
+      if (peakSum > S.cap + 1e-9) {
+        const load = new Float64Array(96);
+        for (let i = 0; i < n; i++) if (mask >> i & 1) { const x = cand[i]; for (let k = 0; k < x.slots.length; k++) if ((load[x.si + k] += x.slots[k]) > S.cap + 1e-9) return null; }
+      }
+      return lanes;
+    }
+    let pick = 0, exact = n <= 15;
+    if (n && exact) {
+      const N = 1 << n, feas = new Uint8Array(N), wt = new Float64Array(N);
+      for (let m = 1; m < N; m++) { const low = m & -m; wt[m] = wt[m ^ low] + cand[31 - Math.clz32(low)].w; }
+      feas[0] = 1;
+      for (let m = 1; m < N; m++) {
+        // a set can only work if all its subsets with one ship fewer work
+        let ok = 1;
+        for (let r = m; r && ok; r &= r - 1) if (!feas[m ^ (r & -r)]) ok = 0;
+        feas[m] = ok && assign(m) ? 1 : 0;
+      }
+      let bestW = mode === "best" ? -1 : Infinity;
+      for (let m = 0; m < N; m++) {
+        if (!feas[m]) continue;
+        if (mode === "best") { if (wt[m] > bestW + 1e-9) { bestW = wt[m]; pick = m; } continue; }
+        let maximal = true;
+        for (let j = 0; j < n && maximal; j++) if (!(m >> j & 1) && feas[m | 1 << j]) maximal = false;
+        if (maximal && wt[m] < bestW - 1e-9) { bestW = wt[m]; pick = m; }
+      }
+    }
+    if (n && !exact) {
+      const g = allocate(calls, { ...S, prio: mode === "best" ? "emis" : "worst" });
+      return { res: g.res, load: g.load, lanes: g.lanes, m: metrics(g.res, g.load, D, S), exact: false, n };
+    }
+    const lanesOut = assign(pick) || [];
+    const load = new Array(96).fill(0);
+    cand.forEach((x, i) => {
+      if (pick >> i & 1) {
+        const c = x.c; c.lane = lanesOut[i]; c.laneTerm = lanesT[lanesOut[i]]; c.s = x.s; c.e = x.e;
+        x.slots.forEach((v, k) => { load[x.si + k] += v; });
+      } else x.c.reason = "Point given to another ship";
+    });
+    return { res, load, lanes: lanesT.map(t => ({ term: t })), m: metrics(res, load, D, S), exact: true, n };
+  }
+
+  window.PBModel = { optimizeDay, A, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
     gtFromLength, hash, localMidnight, dayLabel, addDays, dayInputs, prepare, allocate, metrics, simulateDay, tz };
 })();

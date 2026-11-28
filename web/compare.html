@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>With and without the tool, Port de Barcelona shore power (student prototype)</title>
+<link rel="icon" href="/assets/port-barcelona.svg">
+<link rel="stylesheet" href="/common.css">
+<style>
+  :root{--panel:#fff;--blue:#1d6fa5;--blue-l:#e3eef6;--green:#2f7d4f;--green-l:#e4f2ea;--amber:#b26a00;--amber-l:#fbf0dc;--red:#b3392f;--red-l:#f8e5e3;--fuel:#c9a27a;--fuel-l:#f3e7da}
+  main{max-width:1320px;margin:0 auto;padding:18px 20px 8px;display:flex;flex-direction:column;gap:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .ph{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .ph h2{margin:0;font-size:13.5px;font-weight:650}
+  .ph .sub{color:var(--ink3);font-size:11.5px}
+  .ph .tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .scen{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);background:#f4f7fa;border:1px solid var(--line2);border-radius:999px;padding:4px 10px}
+  .pill b{color:var(--ink);font-weight:650}
+  .pill.year{background:var(--navy);border-color:var(--navy);color:rgba(255,255,255,.8)}
+  .pill.year b{color:#fff}
+  .btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;font-weight:650;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;text-decoration:none;
+    transition:background-color 150ms ease,opacity 150ms ease,transform 160ms var(--ease-out)}
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.45;cursor:default}
+  @media (hover:hover) and (pointer:fine){.btn:not(:disabled):hover{background:#f4f7fa}}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .group{display:flex;flex-direction:column;gap:10px}
+  .gtitle{font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:4px 2px 0}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .kpi.accent{background:linear-gradient(180deg,#0f4a72,#0b3a5b);border-color:#0b3a5b;color:#fff}
+  .kpi.accent .l,.kpi.accent .s{color:rgba(255,255,255,.78)}
+  .kpi .l{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+  .kpi .v{font-size:22px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .kpi .s{font-size:11.5px;color:var(--ink2)}
+  .meter{height:6px;border-radius:999px;background:#edf1f5;margin-top:8px;overflow:hidden}
+  .meter i{display:block;height:100%;border-radius:999px;background:var(--blue)}
+  .kpi.accent .meter{background:rgba(255,255,255,.2)}.kpi.accent .meter i{background:#fff}
+  .good{color:var(--green);font-weight:600}.bad{color:var(--red);font-weight:600}
+  .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
+  .chart{padding:12px 14px 6px}
+  .chart svg{width:100%;display:block}
+  svg text{font-family:inherit}
+  .legend{display:flex;gap:16px;font-size:11.5px;color:var(--ink2);padding:0 14px 12px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .reasons{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+  .reason .t{display:flex;justify-content:space-between;font-size:12.5px}
+  .reason .t b{font-variant-numeric:tabular-nums}
+  .reason .bar{height:8px;border-radius:999px;background:#edf1f5;margin-top:4px;overflow:hidden}
+  .reason .bar i{display:block;height:100%;background:var(--amber);border-radius:999px}
+  .reasons .hint{font-size:11.5px;color:var(--ink3);line-height:1.5}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+  th{text-align:right;font-weight:650;font-size:10.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;padding:8px 10px;border-bottom:1px solid var(--line);background:#fafbfc;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:8px 10px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+  tr.total td{font-weight:700;border-top:1px solid var(--line);background:#fafbfc}
+  .tbl-wrap{overflow:auto}
+  .picker input[type=date]{font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+  .loading main{opacity:.55;transition:opacity 150ms ease}
+  .notes{max-width:1320px;margin:0 auto;padding:6px 20px 0;font-size:11.5px;color:var(--ink3);line-height:1.6}
+  .notes b{color:var(--ink2)}
+  #tip{position:fixed;pointer-events:none;background:#16222d;color:#fff;font-size:11.5px;padding:8px 10px;border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.25);display:none;z-index:2000;line-height:1.45}
+  @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+  .opsbox{padding:12px 16px 14px}
+  .opsbox .hint{font-size:11.5px;color:var(--ink3);line-height:1.5;margin-top:10px}
+  .opsbox .muted{color:var(--ink3);font-size:12px}
+  .stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#eef1f4;margin:2px 0 10px}
+  .stack i{display:block;height:100%}
+  .orow{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0}
+  .orow .lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .orow b{font-variant-numeric:tabular-nums}
+  .sw{width:10px;height:10px;border-radius:3px;flex:none}
+  .otitle{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7d8a96;margin:12px 0 4px}
+  .big{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.big b{font-size:26px;letter-spacing:-.02em}.big span{font-size:12.5px;color:#4a5662}
+  table.mini{width:100%;border-collapse:collapse;font-size:12px}table.mini th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#7d8a96;text-align:left;padding:4px 0;border-bottom:1px solid var(--line)}
+  table.mini td{padding:4px 0;border-bottom:1px solid #f0f2f5}table.mini .num{text-align:right}
+  .cmp th:nth-child(n+2),.cmp td:nth-child(n+2){text-align:right}
+  .cmp td.lab{font-weight:600;color:var(--ink)}
+  .cmp td.lab span{display:block;font-weight:400;color:var(--ink3);font-size:11px}
+  .cmp td.wo{color:var(--ink2)}
+  .cmp td.wi{font-weight:700;color:var(--blue)}
+  .cmp td.df{font-weight:650}
+  .cmp th.wo{color:#8a6a4a}.cmp th.wi{color:var(--blue)}
+  tr.grp th{text-align:center !important;border-bottom:1px solid var(--line2);padding-bottom:4px;color:var(--ink2)}
+  .up{color:var(--green)}.down{color:var(--red)}.flat{color:var(--ink3)}
+  .colhead{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+  .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .pct{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px}
+  .pctile{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fbfcfd}
+  .pctile .v{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .pctile .l{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);margin-bottom:2px}
+  .pctile .s{font-size:12px;color:var(--ink2);margin-top:2px}
+  .pctile.main{background:linear-gradient(180deg,#0f4a72,#0b3a5b);border-color:#0b3a5b;color:#fff}
+  .pctile.main .l,.pctile.main .s{color:rgba(255,255,255,.78)}
+  .defs{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px;font-size:12.5px;line-height:1.5;color:var(--ink2)}
+  .defs div{border-left:3px solid var(--line);padding:2px 0 2px 10px}
+  .defs b{color:var(--ink)}
+  .defs .wo{border-color:#c9a27a}.defs .wi{border-color:#1d6fa5}
+  .prog{height:3px;background:#e3eef6;border-radius:2px;overflow:hidden;margin:0 14px}
+  .prog i{display:block;height:100%;width:0;background:var(--blue);transition:width 120ms linear}
+  @media (max-width:1100px){.pct{grid-template-columns:1fr 1fr}.defs{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="/" aria-label="Home">
+    <img class="logo-port" src="/assets/port-barcelona.svg" alt="Port de Barcelona">
+    <span class="brand-sep"></span>
+    <img class="logo-esade" src="/assets/esade.png" alt="Esade">
+  </a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Live map</a>
+    <a href="/timetable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>Timetable</a>
+    <a href="/simulator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="t-full">Shore power simulator</span><span class="t-short">Simulator</span></a>
+    <a href="/summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="t-full">Year summary</span><span class="t-short">Summary</span></a>
+    <a href="/compare" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7l-3 6h6zM19 7l-3 6h6zM5 7h14"/></svg><span class="t-full">With and without the tool</span><span class="t-short">Tool vs none</span></a>
+  </nav>
+</header>
+<div class="subbar">
+  <h1>With and without the tool</h1>
+  <span class="desc" id="desc">Every day from 1 January, allocated once in the worst possible way and once in the best possible way</span>
+  <div class="right">
+    <div class="seg" id="preset"><button data-p="2024">Full 2024</button><button data-p="2025" class="on">Full 2025</button><button data-p="2026">2026 so far</button></div>
+    <div class="picker"><input type="date" id="end" min="2024-01-01" aria-label="Compare up to this day"></div>
+    <span class="live" id="live"><i></i><span id="src">Loading</span></span>
+  </div>
+</div>
+
+<main>
+  <section class="panel">
+    <div class="ph"><h2>Scenario used for this comparison</h2><span class="sub">Same settings as the simulator. The priority rule is not used here: each side gets its own allocation.</span>
+      <div class="tools"><button class="btn" id="reset" title="Back to the most likely settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button>
+      <a class="btn" href="/simulator">Change in simulator</a></div></div>
+    <div class="scen" id="scen"></div>
+    <div class="defs">
+      <div class="wo"><b>Without the tool: worst possible allocation.</b> Nobody plans who gets which point. A ship that finds a free point plugs in, so no point stays idle while an equipped ship waits, but on every day the order works out as badly as it can: the ships that save the least get the points.</div>
+      <div class="wi"><b>With the tool: best possible allocation.</b> The tool knows the day's arrivals, stays, power needs and the grid limit, tries every possible combination of ships and points, and picks the one that puts the most energy on shore power.</div>
+    </div>
+    <div class="prog"><i id="prog"></i></div>
+  </section>
+
+  <section class="panel">
+    <div class="ph"><h2>Side by side</h2><span class="sub" id="cmpsub"></span></div>
+    <div class="tbl-wrap"><table class="cmp">
+      <thead><tr><th>Result</th><th class="wo"><span class="colhead"><i class="dot" style="background:#c9a27a"></i>Without the tool</span></th><th class="wi"><span class="colhead"><i class="dot" style="background:#1d6fa5"></i>With the tool</span></th><th>Difference</th><th>Change</th></tr></thead>
+      <tbody id="cmp"></tbody>
+    </table></div>
+  </section>
+
+  <div class="two">
+    <section class="panel">
+      <div class="ph"><h2>CO₂ avoided per month</h2><span class="sub">tonnes, without and with the tool</span></div>
+      <div class="chart"><svg id="chart"></svg></div>
+      <div class="legend"><span><i style="background:#c9a27a"></i>Without the tool (worst allocation)</span><span><i style="background:#1d6fa5"></i>With the tool (best allocation)</span></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>Where the tool makes the difference</h2></div>
+      <div class="reasons" id="where"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="ph"><h2>Month by month</h2><span class="sub" id="tsub"></span></div>
+    <div class="tbl-wrap"><table class="cmp">
+      <thead><tr class="grp"><th></th><th></th><th colspan="2">Calls on shore power</th><th colspan="3">CO₂ avoided, t</th><th colspan="2">Fuel cost avoided, €</th></tr>
+        <tr><th>Month</th><th>Cruise calls</th><th class="wo">Without</th><th class="wi">With</th><th class="wo">Without</th><th class="wi">With</th><th>Extra</th><th class="wo">Without</th><th class="wi">With</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <div class="ph"><h2>Summary: what the tool adds, in %</h2><span class="sub" id="pctsub"></span></div>
+    <div class="pct" id="pct"></div>
+  </section>
+</main>
+
+<div class="notes" id="notes"></div>
+<footer class="disclaimer">Student prototype for the Esade MiBA course Business in Society, Group 4. Not an official Port de Barcelona website and not operational data. Sources: Port of Barcelona open data, aisstream.io, Open-Meteo, Red Eléctrica, EU MRV.</footer>
+<div id="tip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/config.js"></script>
+<script src="/model.js"></script>
+<script>
+const sb = supabase.createClient(PORTBCN.url, PORTBCN.key);
+const M = PBModel, A = M.A;
+const $ = id => document.getElementById(id);
+let S = M.loadSettings(), cache = { year: null, calls: [], inputs: {}, ref: {} }, endDay = null, runId = 0;
+const tip = $("tip");
+const showTip = (ev, html) => { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px"; };
+const hideTip = () => { tip.style.display = "none"; };
+const n0 = v => Math.round(v).toLocaleString("en-GB");
+const n1 = v => (Math.round(v * 10) / 10).toLocaleString("en-GB", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const eur = v => "€" + n0(v);
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+/* ---------- data (same as the year summary) ---------- */
+async function pageAll(q){
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await q().range(i, i + 999);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+async function loadYear(y){
+  if (cache.year === y) return;
+  const start = M.localMidnight(`${y}-01-01`), end = M.localMidnight(`${y + 1}-01-01`);
+  const [calls, inputs, ref] = await Promise.all([
+    pageAll(() => sb.from("port_calls").select("call_id,ship,imo,terminal,length_m,eta,etd").in("dataset", [`arrivals_${y - 1}`, `arrivals_${y}`])
+      .eq("is_cruise", true).lt("eta", end.toISOString()).gt("etd", start.toISOString()).order("eta")),
+    pageAll(() => sb.from("daily_inputs").select("day,temps,prices,grid_co2").gte("day", `${y}-01-01`).lte("day", `${y}-12-31`).order("day")),
+    pageAll(() => sb.from("ship_facts").select("imo,ship,gt,line,ops_status,ops_since,ops_note,mrv_year,mrv_co2_berth,mrv_hours_sea").order("imo")),
+  ]);
+  cache = { year: y, calls: [...new Map(calls.map(c => [c.call_id, c])).values()],
+    inputs: Object.fromEntries(inputs.map(r => [r.day, r])), ref: Object.fromEntries(ref.map(r => [r.imo, r])) };
+}
+
+/* ---------- run every day twice ---------- */
+const KEYS = ["arrivals", "arrConn", "connected", "mwh", "co2", "nox", "so2", "pm", "costShore", "costFuel"];
+const blank = () => Object.fromEntries(KEYS.map(k => [k, 0]).concat([["peak", 0], ["gridDays", 0]]));
+async function runYear(y, last, id){
+  const months = Array.from({length: 12}, () => ({ wo: blank(), wi: blank(), days: 0, need: 0, co2Base: 0 }));
+  const days = [];   // per day difference, for "where it matters"
+  let inexact = 0, d = `${y}-01-01`, k = 0;
+  const total = Math.round((Date.parse(last) - Date.parse(`${y}-01-01`)) / 864e5) + 1;
+  while (d <= last) {
+    const start = M.localMidnight(d), s0 = start.getTime(), e0 = s0 + 864e5;
+    const calls = cache.calls.filter(c => Date.parse(c.eta) < e0 && Date.parse(c.etd) > s0);
+    const mo = months[+d.slice(5, 7) - 1];
+    mo.days++;
+    if (calls.length) {
+      const D = { day: d, start, calls, ref: cache.ref, ...M.dayInputs(cache.inputs[d]) };
+      const W = M.optimizeDay(D, S, "worst"), B = M.optimizeDay(D, S, "best");
+      if (!B.exact) inexact++;
+      mo.need += B.m.mwhNeed; mo.co2Base += B.m.co2Base;
+      for (const [side, r] of [["wo", W.m], ["wi", B.m]]) {
+        const t = mo[side];
+        t.arrivals += r.arrivals; t.arrConn += r.arrivalsConnected; t.connected += r.connected; t.mwh += r.mwh; t.co2 += r.co2Avoid;
+        t.nox += r.noxAvoid; t.so2 += r.so2Avoid; t.pm += r.pmAvoid; t.costShore += r.costShore; t.costFuel += r.costFuel;
+        t.peak = Math.max(t.peak, r.peak); if (r.gridHit) t.gridDays++;
+      }
+      const dc = B.m.co2Avoid - W.m.co2Avoid;
+      days.push({ d, dc, ships: calls.length, wo: W, wi: B });
+    }
+    d = M.addDays(d, 1); k++;
+    if (k % 20 === 0) { $("prog").style.width = (k / total * 100) + "%"; await new Promise(r => setTimeout(r)); if (id !== runId) return null; }
+  }
+  $("prog").style.width = "100%";
+  const T = { wo: blank(), wi: blank(), days: 0, need: 0, co2Base: 0 };
+  months.forEach(m => { T.days += m.days; T.need += m.need; T.co2Base += m.co2Base;
+    for (const side of ["wo", "wi"]) for (const key in m[side]) T[side][key] = key === "peak" ? Math.max(T[side][key], m[side][key]) : T[side][key] + m[side][key]; });
+  return { months, T, days, inexact };
+}
+
+/* ---------- render ---------- */
+function scenarioPills(){
+  const pts = [...S.points].sort().join(", ") || "none";
+  $("scen").innerHTML = [
+    `<span class="pill year"><b>${S.year}</b></span>`,
+    `<span class="pill">Points <b>${S.points.length} (${pts})</b></span>`,
+    `<span class="pill">Serve <b>${S.layout === "fixed" ? "own terminal" : "any terminal"}</b></span>`,
+    `<span class="pill">Grid <b>${S.cap} MW</b></span>`,
+    `<span class="pill">Ships without info equipped <b>${S.share}%</b></span>`,
+    `<span class="pill">Connect <b>${S.conn} min</b></span>`,
+    `<span class="pill">Fuel <b>€${S.fuelEur}</b> per MWh</span>`,
+    `<span class="pill">Grid fees <b>€${S.adderEur}</b> per MWh</span>`,
+  ].join("");
+  $("reset").disabled = M.isDefault(S);
+}
+const pctCh = (wo, wi) => wo > 0 ? (wi - wo) / wo * 100 : (wi > 0 ? Infinity : 0);
+function change(wo, wi, lowerIsBetter){
+  const p = pctCh(wo, wi);
+  if (!isFinite(p)) return `<span class="up">new</span>`;
+  if (Math.abs(p) < 0.05) return `<span class="flat">same</span>`;
+  const good = lowerIsBetter ? p < 0 : p > 0;
+  return `<span class="${good ? "up" : "down"}">${p > 0 ? "+" : "−"}${n1(Math.abs(p))}%</span>`;
+}
+const signed = (v, f) => (v > 0 ? "+" : v < 0 ? "−" : "") + f(Math.abs(v));
+
+async function render(){
+  scenarioPills();
+  if (!endDay) return;
+  const id = ++runId;
+  const y = +endDay.slice(0, 4);
+  document.body.classList.add("loading");
+  $("src").textContent = "Calculating"; $("prog").style.width = "0";
+  try { await loadYear(y); } catch (e) { $("src").textContent = "Database not reachable"; $("live").classList.add("stale"); document.body.classList.remove("loading"); return; }
+  const R = await runYear(y, endDay, id);
+  if (!R) return;
+  document.body.classList.remove("loading");
+  const { months, T, days } = R, wo = T.wo, wi = T.wi;
+  const endLabel = new Date(endDay + "T12:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"});
+  $("desc").textContent = `1 January to ${endLabel}: real ${y} traffic under the ${S.year} scenario, allocated without and with the tool`;
+  $("src").textContent = `${n0(T.days)} days, ${n0(wi.arrivals)} cruise calls`; $("live").classList.remove("stale");
+  $("cmpsub").textContent = `${y}, 1 January to ${endLabel}`;
+  $("tsub").textContent = $("cmpsub").textContent;
+
+  const pctWo = wo.arrivals ? wo.arrConn / wo.arrivals * 100 : 0, pctWi = wi.arrivals ? wi.arrConn / wi.arrivals * 100 : 0;
+  const net = s => s.costFuel - s.costShore;
+  const rows = [
+    ["Cruise calls on shore power", "share of arriving cruise calls", `${n0(wo.arrConn)} (${Math.round(pctWo)}%)`, `${n0(wi.arrConn)} (${Math.round(pctWi)}%)`, signed(wi.arrConn - wo.arrConn, n0) + " calls", change(wo.arrConn, wi.arrConn)],
+    ["Ship days on shore power", "a ship connected on a given day", n0(wo.connected), n0(wi.connected), signed(wi.connected - wo.connected, n0), change(wo.connected, wi.connected)],
+    ["Energy from shore power", `of ${n0(T.need)} MWh ships need at berth`, n0(wo.mwh) + " MWh", n0(wi.mwh) + " MWh", signed(wi.mwh - wo.mwh, n0) + " MWh", change(wo.mwh, wi.mwh)],
+    ["CO₂ avoided", "net of the grid's CO₂", n0(wo.co2) + " t", n0(wi.co2) + " t", signed(wi.co2 - wo.co2, n0) + " t", change(wo.co2, wi.co2)],
+    ["NOx avoided", "local air pollution", n1(wo.nox / 1000) + " t", n1(wi.nox / 1000) + " t", signed((wi.nox - wo.nox) / 1000, n1) + " t", change(wo.nox, wi.nox)],
+    ["SO₂ avoided", "", n0(wo.so2) + " kg", n0(wi.so2) + " kg", signed(wi.so2 - wo.so2, n0) + " kg", change(wo.so2, wi.so2)],
+    ["Particles avoided", "PM, estimate", n0(wo.pm) + " kg", n0(wi.pm) + " kg", signed(wi.pm - wo.pm, n0) + " kg", change(wo.pm, wi.pm)],
+    ["Fuel not burned", "marine gasoil", n0(wo.mwh * 0.215) + " t", n0(wi.mwh * 0.215) + " t", signed((wi.mwh - wo.mwh) * 0.215, n0) + " t", change(wo.mwh, wi.mwh)],
+    ["Fuel cost avoided", "for ship operators", eur(wo.costFuel), eur(wi.costFuel), signed(wi.costFuel - wo.costFuel, eur), change(wo.costFuel, wi.costFuel)],
+    ["Electricity bought", `spot price plus €${S.adderEur} per MWh`, eur(wo.costShore), eur(wi.costShore), signed(wi.costShore - wo.costShore, eur), change(wo.costShore, wi.costShore)],
+    [net(wi) >= 0 ? "Net saving for ship operators" : "Net cost for ship operators", "fuel avoided minus electricity", eur(net(wo)), eur(net(wi)), signed(net(wi) - net(wo), eur), change(net(wo), net(wi))],
+    ["Peak grid load", `limit ${S.cap} MW`, n1(wo.peak) + " MW", n1(wi.peak) + " MW", signed(wi.peak - wo.peak, n1) + " MW", change(wo.peak, wi.peak, true)],
+    ["Days at the grid limit", "", n0(wo.gridDays), n0(wi.gridDays), signed(wi.gridDays - wo.gridDays, n0), change(wo.gridDays, wi.gridDays, true)],
+  ];
+  $("cmp").innerHTML = rows.map(([l, sub, a, b, dlt, ch]) => `<tr><td class="lab">${l}${sub ? `<span>${sub}</span>` : ""}</td><td class="wo">${a}</td><td class="wi">${b}</td><td class="df">${dlt}</td><td>${ch}</td></tr>`).join("");
+
+  drawChart(months);
+
+  const diff = days.filter(x => x.dc > 0.05).sort((a, b) => b.dc - a.dc);
+  const topDays = diff.slice(0, 5);
+  const busy = days.filter(x => x.ships >= 4), busyDiff = busy.reduce((a, x) => a + x.dc, 0);
+  const dayLab = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
+  $("where").innerHTML = `
+    <div class="reason"><div class="t"><span>Days where planning changes the result</span><b>${n0(diff.length)} of ${n0(days.length)}</b></div><div class="bar"><i style="width:${days.length ? diff.length / days.length * 100 : 0}%;background:var(--blue)"></i></div></div>
+    <div class="reason"><div class="t"><span>Extra CO₂ avoided on busy days (4 or more cruise ships)</span><b>${n0(busyDiff)} t</b></div><div class="bar"><i style="width:${wi.co2 - wo.co2 > 0 ? busyDiff / (wi.co2 - wo.co2) * 100 : 0}%;background:var(--blue)"></i></div></div>
+    <div class="otitle" style="font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-top:4px">Days with the biggest difference</div>
+    ${topDays.length ? topDays.map(x => `<div class="reason"><div class="t"><span><a href="/simulator?day=${x.d}" style="color:inherit">${dayLab(x.d)}</a>, ${x.ships} ships</span><b>+${n1(x.dc)} t CO₂</b></div></div>`).join("") : `<div class="hint">On no day does the allocation change the result: there are enough points for every equipped ship.</div>`}
+    <div class="hint">Open a day in the simulator to see who gets which point. The difference is largest when more equipped ships are at berth than there are free points, or when the grid limit is reached.</div>`;
+
+  $("tbody").innerHTML = months.map((m, i) => m.days ? `<tr><td>${MONTHS[i]}</td><td>${n0(m.wi.arrivals)}</td>
+    <td class="wo">${m.wo.arrivals ? Math.round(m.wo.arrConn / m.wo.arrivals * 100) + "%" : ""}</td><td class="wi">${m.wi.arrivals ? Math.round(m.wi.arrConn / m.wi.arrivals * 100) + "%" : ""}</td>
+    <td class="wo">${n0(m.wo.co2)}</td><td class="wi">${n0(m.wi.co2)}</td><td class="df">${signed(m.wi.co2 - m.wo.co2, n0)}</td>
+    <td class="wo">${n0(m.wo.costFuel)}</td><td class="wi">${n0(m.wi.costFuel)}</td></tr>` : "").join("")
+    + `<tr class="total"><td>Total</td><td>${n0(wi.arrivals)}</td><td class="wo">${Math.round(pctWo)}%</td><td class="wi">${Math.round(pctWi)}%</td><td class="wo">${n0(wo.co2)}</td><td class="wi">${n0(wi.co2)}</td><td class="df">${signed(wi.co2 - wo.co2, n0)}</td><td class="wo">${n0(wo.costFuel)}</td><td class="wi">${n0(wi.costFuel)}</td></tr>`;
+
+  const pc = (a, b) => { const p = pctCh(a, b); return isFinite(p) ? (p >= 0 ? "+" : "−") + n1(Math.abs(p)) + "%" : "new"; };
+  const tile = (l, v, s, main) => `<div class="pctile${main ? " main" : ""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  $("pctsub").textContent = `with the tool compared with without, ${y} up to ${endLabel}`;
+  $("pct").innerHTML = [
+    tile("CO₂ avoided", pc(wo.co2, wi.co2), `${n0(wi.co2 - wo.co2)} t more, ${n0(wi.co2)} t instead of ${n0(wo.co2)} t`, true),
+    tile("NOx avoided", pc(wo.nox, wi.nox), `${n1((wi.nox - wo.nox) / 1000)} t more of the pollutant that harms air in the city`),
+    tile("Energy on shore power", pc(wo.mwh, wi.mwh), `${n0(wi.mwh - wo.mwh)} MWh more, ${Math.round(wi.mwh / Math.max(1, T.need) * 100)}% instead of ${Math.round(wo.mwh / Math.max(1, T.need) * 100)}% of what ships need`),
+    tile("Cruise calls on shore power", signed(pctWi - pctWo, n1) + " points", `${Math.round(pctWi)}% instead of ${Math.round(pctWo)}% of calls (${pc(wo.arrConn, wi.arrConn)})`),
+    tile("Fuel cost avoided", pc(wo.costFuel, wi.costFuel), `${eur(wi.costFuel - wo.costFuel)} more fuel left unburned`),
+    tile("Net saving for ship operators", pc(net(wo), net(wi)), `${eur(net(wi) - net(wo))} more, after paying for the electricity`),
+  ].join("");
+
+  $("notes").innerHTML = `<b>How this is computed.</b> Each day from 1 January is simulated twice with the same ships, weather, prices and scenario. Both sides respect the same rules: one ship per point at a time, connection time of ${S.conn} min at each end, the ${S.cap} MW grid limit and, with own terminal, a point only serves its terminal (ships whose terminal no longer exists can use any point). The tool side tries every combination of equipped ships and points and keeps the one with the most energy on shore power${R.inexact ? `; on ${R.inexact} very busy days with more than 15 candidate ships it uses a fast rule instead (largest saving first)` : ""}. The side without the tool takes the worst combination in which no point stays idle while an equipped ship could use it. Both are the extremes; a port without planning would land somewhere in between. Same assumptions as the simulator.`;
+}
+
+function drawChart(months){
+  const svg = $("chart"), W = svg.clientWidth || 800, H = 260, L = 46, R = 10, T = 12, B = 26;
+  svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const max = Math.max(10, ...months.map(m => m.wi.co2));
+  const mag = Math.pow(10, Math.floor(Math.log10(max))), step = mag / (max / mag > 5 ? 0.5 : max / mag > 2 ? 1 : 2);
+  const top = Math.ceil(max / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top);
+  const bw = (W - L - R) / 12, gap = Math.min(14, bw * 0.3), w = (bw - gap) / 2 - 1;
+  let s = "";
+  for (let v = 0; v <= top + 1e-9; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f4"/><text x="${L - 6}" y="${y(v) + 3}" font-size="10" fill="#7d8a96" text-anchor="end">${n0(v)}</text>`;
+  months.forEach((m, i) => {
+    const x = L + i * bw + gap / 2;
+    if (m.wo.co2 > 0) s += `<rect x="${x}" y="${y(m.wo.co2)}" width="${w}" height="${y(0) - y(m.wo.co2)}" fill="#c9a27a" rx="2"/>`;
+    if (m.wi.co2 > 0) s += `<rect x="${x + w + 2}" y="${y(m.wi.co2)}" width="${w}" height="${y(0) - y(m.wi.co2)}" fill="#1d6fa5" rx="2"/>`;
+    s += `<text x="${x + w + 1}" y="${H - 8}" font-size="10.5" fill="#7d8a96" text-anchor="middle">${MONTHS[i]}</text>`;
+    s += `<rect class="hit" data-i="${i}" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>`;
+  });
+  svg.innerHTML = s;
+  svg.querySelectorAll(".hit").forEach(r => {
+    const m = months[+r.dataset.i];
+    r.onmousemove = ev => m.wi.co2 ? showTip(ev, `<b>${MONTHS[+r.dataset.i]}</b><br>Without the tool: ${n0(m.wo.co2)} t CO₂ avoided<br>With the tool: ${n0(m.wi.co2)} t CO₂ avoided<br>Difference: ${signed(m.wi.co2 - m.wo.co2, n0)} t`) : hideTip();
+    r.onmouseleave = hideTip;
+  });
+}
+
+/* ---------- controls ---------- */
+const lastFor = y => { const today = new Date().toISOString().slice(0, 10); return `${y}-12-31` < today ? `${y}-12-31` : M.addDays(today, -1); };
+$("preset").onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$("preset").children].forEach(x => x.classList.toggle("on", x === b)); endDay = lastFor(+b.dataset.p); $("end").value = endDay; render(); };
+$("end").onchange = e => { if (!e.target.value) return; [...$("preset").children].forEach(x => x.classList.remove("on")); endDay = e.target.value; render(); };
+$("reset").onclick = () => { S = M.forYear(M.DEFAULTS.year); M.saveSettings(S); render(); };
+window.addEventListener("storage", () => { S = M.loadSettings(); render(); });
+let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 250); });
+
+(function init(){
+  $("end").max = new Date().toISOString().slice(0, 10);
+  let d = null; try { d = new URLSearchParams(location.search).get("end"); } catch (e) { /* */ }
+  if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { endDay = d; [...$("preset").children].forEach(x => x.classList.remove("on")); }
+  else endDay = lastFor(2025);
+  $("end").value = endDay;
+  render();
+})();
+</script>
+</body>
+</html>
