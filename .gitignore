@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data (raw downloads are large; regenerate with scripts/fetch_port_calls.py)
+data/raw/
+_to_delete/
+data/snapshots.sqlite

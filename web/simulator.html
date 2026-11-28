@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shore Power Operations – Port de Barcelona (prototype)</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --panel:#ffffff; --line:#dde3e8; --line2:#eef1f4;
+    --ink:#1b2530; --ink2:#4a5866; --ink3:#7d8a96;
+    --navy:#0b3a5b; --blue:#1d6fa5; --blue-l:#e3eef6;
+    --green:#2f7d4f; --green-l:#e4f2ea; --amber:#b26a00; --amber-l:#fbf0dc;
+    --red:#b3392f; --red-l:#f8e5e3; --grey-l:#eceff2;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:18px;padding:10px 20px;border-bottom:3px solid #0f5583}
+  .logo-slot{width:150px;height:38px;border:1px dashed rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.75)}
+  .title{display:flex;flex-direction:column}
+  .title b{font-size:16px;font-weight:600}
+  .title span{font-size:11.5px;color:rgba(255,255,255,.75)}
+  .hdr-right{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:12px}
+  .hdr-right select{background:#fff;border:0;border-radius:3px;padding:5px 8px;font:inherit;color:var(--ink)}
+  .live{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.85)}
+  .live i{width:7px;height:7px;border-radius:50%;background:#58c27d;display:inline-block}
+  main{padding:14px 20px 8px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px}
+  .kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:9px 12px}
+  .kpi .l{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+  .kpi .v{font-size:21px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:11px;color:var(--ink2)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;display:flex;flex-direction:column;min-width:0}
+  .ph{display:flex;align-items:baseline;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .ph h2{margin:0;font-size:13.5px;font-weight:600}
+  .ph .sub{color:var(--ink3);font-size:11.5px}
+  .ph .tools{margin-left:auto;display:flex;gap:6px}
+  .seg button{font:inherit;font-size:11.5px;border:1px solid var(--line);background:#fff;color:var(--ink2);padding:3px 9px;cursor:pointer}
+  .seg button:first-child{border-radius:3px 0 0 3px}.seg button:last-child{border-radius:0 3px 3px 0}
+  .seg button+button{border-left:0}
+  .seg button.on{background:var(--blue-l);color:var(--navy);border-color:#b9d3e6}
+  .tbl-wrap{overflow:auto;flex:1}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+  th{position:sticky;top:0;background:#f8fafb;z-index:1;text-align:left;font-weight:600;font-size:11px;color:var(--ink2);text-transform:uppercase;letter-spacing:.03em;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:7px 6px;border-bottom:1px solid var(--line2);white-space:nowrap}
+  td.num,th.num{text-align:right}
+  tr.row{cursor:pointer}
+  tr.row:hover td{background:#f7fafc}
+  tr.sel td{background:var(--blue-l)!important}
+  .ship{font-weight:600}
+  .muted{color:var(--ink3)}
+  .tag{display:inline-block;padding:1px 6px;border-radius:2px;font-size:11px;font-weight:600}
+  .t-yes{background:var(--green-l);color:var(--green)}
+  .t-no{background:var(--grey-l);color:var(--ink3)}
+  .t-plug{background:var(--blue-l);color:var(--navy)}
+  .t-wait{background:var(--amber-l);color:var(--amber)}
+  .t-fuel{background:var(--red-l);color:var(--red)}
+  .bar{display:inline-block;height:6px;background:#c9d6df;border-radius:1px;vertical-align:middle;margin-left:6px}
+  .right{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .controls{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+  .ctl label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink2);margin-bottom:4px}
+  .ctl label b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .ctl input[type=range]{width:100%;accent-color:var(--blue)}
+  .plugbtns{display:flex;gap:0}
+  .plugbtns button{flex:1;font:inherit;font-size:12px;padding:4px 0;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink2)}
+  .plugbtns button+button{border-left:0}
+  .plugbtns button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .rule{grid-column:1/-1;font-size:11.5px;color:var(--ink2);background:#f8fafb;border:1px solid var(--line2);padding:7px 9px;border-radius:3px}
+  .gantt{padding:10px 14px 12px}
+  svg text{font-family:inherit}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--ink2);padding:0 14px 10px}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border-radius:1px}
+  .unserved{padding:0 14px 12px;font-size:12px}
+  .unserved ul{margin:4px 0 0;padding-left:16px;color:var(--ink2)}
+  #tip{position:fixed;pointer-events:none;background:#16222d;color:#fff;font-size:11.5px;padding:7px 9px;border-radius:3px;display:none;z-index:10;max-width:260px;line-height:1.45}
+  footer{padding:6px 20px 16px;font-size:11px;color:var(--ink3);display:flex;justify-content:space-between;gap:20px}
+  @media (max-width:1100px){main{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo-slot">Logo</div>
+  <div class="title"><b>Shore Power Operations · Moll Adossat</b><span>Cruise berth electrification planner</span></div>
+  <div class="hdr-right">
+    <nav style="display:flex;gap:16px;margin-right:10px"><a href="/" style="color:#fff;opacity:.75;text-decoration:none">Live map</a><a href="/timetable" style="color:#fff;opacity:.75;text-decoration:none">Timetable</a><a href="/simulator" style="color:#fff;text-decoration:none;border-bottom:2px solid #fff">Shore power simulator</a></nav>
+    <label>Day&nbsp;
+      <select id="day">
+        <option value="peak">Sat 18 Jul 2026 · peak season</option>
+        <option value="avg">Wed 14 Oct 2026 · mid season</option>
+      </select>
+    </label>
+    <span class="live"><i></i>Schedule source: port call forecast</span>
+  </div>
+</header>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel">
+    <div class="ph">
+      <h2>Cruise timetable</h2><span class="sub" id="tblsub"></span>
+      <div class="tools seg" id="filter">
+        <button data-f="all" class="on">All</button><button data-f="ready">Plug-ready</button><button data-f="fuel">On fuel</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Ship</th><th>Term.</th><th>Route</th><th>Arr. – Dep.</th><th class="num">Stay</th>
+          <th class="num">Temp</th><th class="num">Demand</th><th class="num">Emissions/h on fuel</th><th>Shore power</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside class="right">
+    <section class="panel">
+      <div class="ph"><h2>Shore power capacity</h2><span class="sub">Scenario settings</span></div>
+      <div class="controls">
+        <div class="ctl">
+          <label>Connection points <b id="plugsV">3</b></label>
+          <div class="plugbtns" id="plugbtns"></div>
+        </div>
+        <div class="ctl">
+          <label>Max grid capacity <b id="capV">30 MW</b></label>
+          <input type="range" id="cap" min="8" max="60" step="1" value="30">
+        </div>
+        <div class="ctl">
+          <label>Connect / disconnect time <b id="connV">60 min</b></label>
+          <input type="range" id="conn" min="30" max="120" step="15" value="60">
+        </div>
+        <div class="ctl">
+          <label>Priority rule</label>
+          <div class="seg" id="prio"><button data-p="emis" class="on">Max. emissions avoided</button><button data-p="fifo">First arrival</button></div>
+        </div>
+        <div class="rule">Rule: a ship is connected if it is plug-ready, stays at least 2 h, a connection point is free for its whole connected window, and total load stays under the grid limit.</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="ph"><h2>Connection schedule</h2><span class="sub">00:00 – 24:00</span></div>
+      <div class="gantt"><svg id="gantt" width="100%"></svg></div>
+      <div class="legend"><span><i style="background:#1d6fa5"></i>Connected</span><span><i style="background:#c9d6df"></i>Connecting / disconnecting</span></div>
+      <div class="unserved" id="unserved"></div>
+    </section>
+
+    <section class="panel">
+      <div class="ph"><h2>Grid load</h2><span class="sub">Shore power demand vs. capacity, MW</span></div>
+      <div class="gantt"><svg id="load" width="100%"></svg></div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <span>Prototype – BiS Group 4. Sample schedule and modelled values for illustration; not operational data.</span>
+  <span>Assumptions: demand ≈ 0.045 kW per GT at 20 °C, +2.5 % per °C above 20 °C · on-fuel factors 0.69 t CO₂/MWh, 10 kg NOx/MWh · grid 0.10 t CO₂/MWh · plug-ready = built 2017 or later unless confirmed.</span>
+</footer>
+<div id="tip"></div>
+
+<script>
+/* ---------- sample data (illustrative) ---------- */
+const DAYS = {
+  peak:{ label:"Sat 18 Jul 2026", temps:[25,24,24,24,24,25,26,27,28,29,30,31,31,31,31,30,30,29,28,27,27,26,26,25],
+    calls:[
+      {ship:"MSC World Europa", line:"MSC", gt:215863, built:2022, term:"H", from:"Marseille", to:"Palermo", arr:"06:30", dep:"18:00", type:"Cruise · turnaround"},
+      {ship:"MSC Seaview", line:"MSC", gt:153516, built:2018, term:"H", from:"Genoa", to:"Palma", arr:"08:00", dep:"17:00", type:"Cruise · transit"},
+      {ship:"Oasis of the Seas", line:"Royal Caribbean", gt:226838, built:2009, term:"B", from:"Palma", to:"Marseille", arr:"05:00", dep:"18:00", type:"Cruise · turnaround"},
+      {ship:"Costa Toscana", line:"Costa", gt:185010, built:2021, term:"E", from:"Valencia", to:"Marseille", arr:"08:30", dep:"18:30", type:"Cruise · transit"},
+      {ship:"Mein Schiff 1", line:"TUI Cruises", gt:111554, built:2018, term:"A", from:"Palma", to:"Valencia", arr:"07:00", dep:"18:00", type:"Cruise · transit"},
+      {ship:"Scarlet Lady", line:"Virgin Voyages", gt:110000, built:2020, term:"A", from:"Ibiza", to:"Marseille", arr:"06:30", dep:"18:00", type:"Cruise · turnaround"},
+      {ship:"AIDAcosma", line:"AIDA", gt:183858, built:2021, term:"E", from:"Palma", to:"Valencia", arr:"06:00", dep:"18:00", type:"Cruise · transit"},
+      {ship:"Viking Star", line:"Viking", gt:47842, built:2015, term:"D", from:"Valencia", to:"Toulon", arr:"08:00", dep:"22:00", type:"Cruise · overnight"},
+      {ship:"Seven Seas Splendor", line:"Regent", gt:55254, built:2020, term:"B", from:"Monte Carlo", to:"Palma", arr:"08:00", dep:"21:00", type:"Cruise · transit"},
+      {ship:"Oosterdam", line:"Holland America", gt:82305, built:2003, term:"D", from:"Cartagena", to:"Ajaccio", arr:"07:00", dep:"16:00", type:"Cruise · transit"},
+    ]},
+  avg:{ label:"Wed 14 Oct 2026", temps:[18,18,17,17,17,17,18,19,20,21,22,23,23,24,24,23,23,22,21,20,20,19,19,18],
+    calls:[
+      {ship:"MSC Seaside", line:"MSC", gt:153516, built:2017, term:"H", from:"Marseille", to:"Palma", arr:"08:00", dep:"18:00", type:"Cruise · turnaround"},
+      {ship:"Costa Toscana", line:"Costa", gt:185010, built:2021, term:"E", from:"Valencia", to:"Marseille", arr:"08:00", dep:"18:30", type:"Cruise · transit"},
+      {ship:"Mardi Gras", line:"Carnival", gt:181808, built:2020, term:"E", from:"Palma", to:"Civitavecchia", arr:"05:00", dep:"17:00", type:"Cruise · repositioning"},
+      {ship:"Scarlet Lady", line:"Virgin Voyages", gt:110000, built:2020, term:"A", from:"Palma", to:"Ibiza", arr:"06:30", dep:"18:00", type:"Cruise · turnaround"},
+      {ship:"Sirena", line:"Oceania", gt:30277, built:1999, term:"S", from:"Valencia", to:"Sète", arr:"07:00", dep:"18:00", type:"Cruise · overnight"},
+      {ship:"Viking Jupiter", line:"Viking", gt:47842, built:2019, term:"D", from:"Valencia", to:"Toulon", arr:"08:00", dep:"19:30", type:"Cruise · transit"},
+    ]},
+};
+
+/* ---------- model ---------- */
+const CO2_FUEL=0.69, CO2_GRID=0.10, NOX=10; // t/MWh, t/MWh, kg/MWh
+const toH = s => { const [h,m]=s.split(":").map(Number); return h+m/60; };
+const fmt = (h) => { const hh=Math.floor(h), mm=Math.round((h-hh)*60); return String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0"); };
+
+function prepare(day){
+  const d = DAYS[day];
+  return d.calls.map((c,i)=>{
+    const a=toH(c.arr), b=toH(c.dep);
+    const hrs=[]; for(let h=Math.floor(a); h<Math.ceil(b); h++) hrs.push(d.temps[h]);
+    const avgT = hrs.reduce((x,y)=>x+y,0)/hrs.length;
+    const kwAt = (t)=> c.gt*0.045*(1+0.025*Math.max(0,t-20));
+    const kw = kwAt(avgT);
+    return {...c, id:i, a, b, stay:b-a, ready:c.built>=2017, avgT, kw, kwAt,
+      co2h: kw/1000*CO2_FUEL, noxh: kw/1000*NOX};
+  });
+}
+
+function allocate(calls, plugs, capMW, connMin, prio){
+  const cw = connMin/60;
+  const res = calls.map(c=>({...c, plug:null, s:null, e:null, reason:null}));
+  let order = res.filter(c=>c.ready && c.stay>=2);
+  res.forEach(c=>{ if(!c.ready) c.reason="Not plug-ready"; else if(c.stay<2) c.reason="Stay < 2 h"; });
+  if(prio==="emis") order.sort((x,y)=> (y.kw*(y.stay-2*cw)) - (x.kw*(x.stay-2*cw)));
+  else order.sort((x,y)=> x.a-y.a);
+  const plugUse = Array.from({length:plugs},()=>[]);
+  const load = new Array(96).fill(0); // 15-min slots, MW
+  for(const c of order){
+    const s=c.a+cw, e=c.b-cw;
+    if(e-s<=0){ c.reason="Stay too short"; continue; }
+    const si=Math.floor(s*4), ei=Math.ceil(e*4);
+    let gridOK=true;
+    for(let k=si;k<ei;k++){ const t=DAYS[curDay].temps[Math.floor(k/4)]; if(load[k]+c.kwAt(t)/1000>capMW+1e-9){gridOK=false;break;} }
+    let p=-1;
+    for(let i=0;i<plugs;i++){ if(plugUse[i].every(u=> e<=u.s || s>=u.e)){p=i;break;} }
+    if(p<0){ c.reason="No free connection point"; continue; }
+    if(!gridOK){ c.reason="Grid limit reached"; continue; }
+    plugUse[p].push({s,e}); c.plug=p; c.s=s; c.e=e;
+    for(let k=si;k<ei;k++){ const t=DAYS[curDay].temps[Math.floor(k/4)]; load[k]+=c.kwAt(t)/1000; }
+  }
+  return {res, load};
+}
+
+/* ---------- state & render ---------- */
+let curDay="peak", plugs=3, cap=30, conn=60, prio="emis", filt="all", selected=null;
+const $=id=>document.getElementById(id);
+const tip=$("tip");
+function showTip(ev,html){ tip.innerHTML=html; tip.style.display="block"; tip.style.left=(ev.clientX+12)+"px"; tip.style.top=(ev.clientY+12)+"px"; }
+function hideTip(){ tip.style.display="none"; }
+
+function render(){
+  const calls=prepare(curDay);
+  const {res, load}=allocate(calls, plugs, cap, conn, prio);
+  // KPIs
+  const connected=res.filter(c=>c.plug!==null);
+  const ready=res.filter(c=>c.ready);
+  let co2Fuel=0, co2Avoid=0, noxAvoid=0, berthH=0, elecH=0;
+  res.forEach(c=>{ berthH+=c.stay; co2Fuel+=c.kw/1000*c.stay*CO2_FUEL;
+    if(c.plug!==null){ const h=c.e-c.s; elecH+=h; co2Avoid+=c.kw/1000*h*(CO2_FUEL-CO2_GRID); noxAvoid+=c.kw/1000*h*NOX; }});
+  const peak=Math.max(...load);
+  const k=[
+    ["Cruise calls", res.length, `${ready.length} plug-ready`],
+    ["Connected", `${connected.length} / ${ready.length}`, "plug-ready ships served"],
+    ["Calls on shore power", Math.round(connected.length/res.length*100)+"%", `EU target 90 % of calls · ${Math.round(elecH/berthH*100)} % of berth hours`],
+    ["CO₂ avoided", co2Avoid.toFixed(1)+" t", `of ${co2Fuel.toFixed(1)} t if all on fuel`],
+    ["NOx avoided", (noxAvoid).toFixed(0)+" kg", "local air pollutant"],
+    ["Peak grid load", peak.toFixed(1)+" MW", `limit ${cap} MW`],
+  ];
+  $("kpis").innerHTML=k.map(([l,v,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  // table
+  const maxCo2=Math.max(...res.map(c=>c.co2h));
+  const rows=res.filter(c=> filt==="all" || (filt==="ready"&&c.ready) || (filt==="fuel"&&c.plug===null)).sort((x,y)=>x.a-y.a);
+  $("tblsub").textContent=`${DAYS[curDay].label} · ${rows.length} calls`;
+  $("tbody").innerHTML=rows.map(c=>{
+    let st;
+    if(c.plug!==null) st=`<span class="tag t-plug">Plug ${c.plug+1}</span> <span class="muted">${fmt(c.s)}–${fmt(c.e)}</span>`;
+    else if(c.ready) st=`<span class="tag t-wait" title="${c.reason}">On fuel · ${c.reason.replace("No free connection point","no plug").replace("Grid limit reached","grid").replace("Stay < 2 h","< 2 h")}</span>`;
+    else st=`<span class="tag t-no">Not ready</span>`;
+    return `<tr class="row ${selected===c.id?'sel':''}" data-id="${c.id}">
+      <td><div class="ship">${c.ship}</div><div class="muted">${c.line} · ${c.built} · ${c.type.replace("Cruise · ","")}</div></td>
+      <td>${c.term}</td><td>${c.from}<span class="muted"> → </span>${c.to}</td><td>${c.arr}–${c.dep}</td>
+      <td class="num">${c.stay.toFixed(1)} h</td>
+            <td class="num">${c.avgT.toFixed(0)} °C</td>
+      <td class="num" title="${(c.gt/1000).toFixed(0)}k GT">${(c.kw/1000).toFixed(1)} MW</td>
+      <td class="num"><div>${c.co2h.toFixed(2)} t CO₂<span class="bar" style="width:${Math.round(c.co2h/maxCo2*28)}px"></span></div><div class="muted">${c.noxh.toFixed(0)} kg NOx</div></td>
+      <td>${st}</td></tr>`;
+  }).join("");
+  document.querySelectorAll("tr.row").forEach(tr=>tr.onclick=()=>{ const id=+tr.dataset.id; selected = selected===id?null:id; render(); });
+
+  drawGantt(res); drawLoad(load);
+
+  const uns=res.filter(c=>c.ready && c.plug===null);
+  $("unserved").innerHTML = uns.length
+    ? `<b>Plug-ready ships not connected (${uns.length})</b><ul>${uns.map(c=>`<li>${c.ship} – ${c.reason}</li>`).join("")}</ul>`
+    : `<b style="color:var(--green)">All plug-ready ships with a stay ≥ 2 h are connected.</b>`;
+}
+
+function drawGantt(res){
+  const svg=$("gantt"), W=svg.clientWidth||460, L=58, R=8, rowH=30, top=18;
+  const H=top+plugs*rowH+6; svg.setAttribute("height",H); svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const x=h=>L+(W-L-R)*h/24;
+  let s="";
+  for(let h=0;h<=24;h+=3){ s+=`<line x1="${x(h)}" x2="${x(h)}" y1="${top-4}" y2="${H-4}" stroke="#eef1f4"/><text x="${x(h)}" y="11" font-size="10" fill="#7d8a96" text-anchor="middle">${String(h).padStart(2,"0")}</text>`; }
+  for(let i=0;i<plugs;i++){
+    const y=top+i*rowH;
+    s+=`<rect x="${L}" y="${y+4}" width="${W-L-R}" height="${rowH-8}" fill="#f8fafb" stroke="#eef1f4"/>`;
+    s+=`<text x="0" y="${y+rowH/2+4}" font-size="11.5" fill="#4a5866" font-weight="600">Plug ${i+1}</text>`;
+  }
+  const cw=conn/60;
+  res.filter(c=>c.plug!==null).forEach(c=>{
+    const y=top+c.plug*rowH+4, h=rowH-8;
+    const sel = selected===c.id;
+    s+=`<rect x="${x(c.a)}" y="${y}" width="${x(c.s)-x(c.a)}" height="${h}" fill="#c9d6df"/>`;
+    s+=`<rect x="${x(c.e)}" y="${y}" width="${x(c.b)-x(c.e)}" height="${h}" fill="#c9d6df"/>`;
+    s+=`<rect class="blk" data-id="${c.id}" x="${x(c.s)}" y="${y}" width="${x(c.e)-x(c.s)}" height="${h}" fill="${sel?'#0b3a5b':'#1d6fa5'}" rx="1.5"/>`;
+    const wpx=x(c.e)-x(c.s);
+    if(wpx>60) s+=`<text x="${x(c.s)+5}" y="${y+h/2+4}" font-size="10.5" fill="#fff" pointer-events="none">${c.ship}</text>`;
+  });
+  svg.innerHTML=s;
+  svg.querySelectorAll(".blk").forEach(r=>{
+    const c=res.find(z=>z.id===+r.dataset.id);
+    r.onmousemove=ev=>showTip(ev,`<b>${c.ship}</b><br>Plug ${c.plug+1} · terminal ${c.term}<br>Connected ${fmt(c.s)}–${fmt(c.e)} (${(c.e-c.s).toFixed(1)} h)<br>Demand ${(c.kw/1000).toFixed(1)} MW · avoids ${(c.kw/1000*(c.e-c.s)*(CO2_FUEL-CO2_GRID)).toFixed(1)} t CO₂`);
+    r.onmouseleave=hideTip;
+    r.onclick=()=>{ selected = selected===c.id?null:c.id; render(); };
+  });
+}
+
+function drawLoad(load){
+  const svg=$("load"), W=svg.clientWidth||460, H=150, L=34, R=8, T=10, B=20;
+  svg.setAttribute("height",H); svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const ymax=Math.max(cap*1.15, Math.max(...load)*1.1, 10);
+  const x=i=>L+(W-L-R)*i/96, y=v=>T+(H-T-B)*(1-v/ymax);
+  let s="";
+  const step = ymax>40?10:5;
+  for(let v=0; v<=ymax; v+=step){ s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f4"/><text x="${L-6}" y="${y(v)+3}" font-size="10" fill="#7d8a96" text-anchor="end">${v}</text>`; }
+  for(let h=0;h<=24;h+=3){ s+=`<text x="${x(h*4)}" y="${H-5}" font-size="10" fill="#7d8a96" text-anchor="middle">${String(h).padStart(2,"0")}</text>`; }
+  let d=`M${x(0)},${y(0)}`;
+  load.forEach((v,i)=>{ d+=` L${x(i)},${y(v)} L${x(i+1)},${y(v)}`; });
+  d+=` L${x(96)},${y(0)} Z`;
+  s+=`<path d="${d}" fill="#d6e6f2" stroke="#1d6fa5" stroke-width="1.5"/>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${y(cap)}" y2="${y(cap)}" stroke="#b3392f" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  s+=`<text x="${W-R}" y="${y(cap)-5}" font-size="10.5" fill="#b3392f" text-anchor="end">Grid limit ${cap} MW</text>`;
+  s+=`<rect id="hov" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
+  svg.innerHTML=s;
+  svg.querySelector("#hov").onmousemove=ev=>{
+    const r=svg.getBoundingClientRect(); const i=Math.max(0,Math.min(95,Math.floor((ev.clientX-r.left-L)/(W-L-R)*96)));
+    showTip(ev,`${fmt(i/4)}–${fmt((i+1)/4)}<br><b>${load[i].toFixed(1)} MW</b> of ${cap} MW (${Math.round(load[i]/cap*100)}%)`);
+  };
+  svg.querySelector("#hov").onmouseleave=hideTip;
+}
+
+/* ---------- controls ---------- */
+$("plugbtns").innerHTML=[1,2,3,4,5].map(n=>`<button data-n="${n}" class="${n===plugs?'on':''}">${n}</button>`).join("");
+$("plugbtns").onclick=e=>{ const n=+e.target.dataset.n; if(!n) return; plugs=n; $("plugsV").textContent=n;
+  [...$("plugbtns").children].forEach(b=>b.classList.toggle("on",+b.dataset.n===n)); render(); };
+$("cap").oninput=e=>{ cap=+e.target.value; $("capV").textContent=cap+" MW"; render(); };
+$("conn").oninput=e=>{ conn=+e.target.value; $("connV").textContent=conn+" min"; render(); };
+$("day").onchange=e=>{ curDay=e.target.value; selected=null; render(); };
+$("prio").onclick=e=>{ const p=e.target.dataset.p; if(!p) return; prio=p; [...$("prio").children].forEach(b=>b.classList.toggle("on",b.dataset.p===p)); render(); };
+$("filter").onclick=e=>{ const f=e.target.dataset.f; if(!f) return; filt=f; [...$("filter").children].forEach(b=>b.classList.toggle("on",b.dataset.f===f)); render(); };
+window.addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>

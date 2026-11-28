@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timetable – Port de Barcelona (student prototype)</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  main{max-width:1180px;margin:0 auto;padding:18px 20px 40px}
+  .bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}
+  .bar h1{font-size:18px;margin:0;font-weight:600}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:6px 12px;font:inherit;font-size:12.5px;color:var(--ink2);cursor:pointer}
+  .seg button.on{background:var(--navy);color:#fff}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .kpi{border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+  .kpi .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+  .kpi .l{font-size:11.5px;color:var(--ink3)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;font-weight:600;color:var(--ink3);font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+  td{padding:7px 8px;border-bottom:1px solid #eef1f4;vertical-align:top}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.day td{background:#f8fafb;font-weight:600;color:var(--ink2);font-size:12px;padding-top:9px}
+  .s{color:var(--ink3);font-size:11.5px}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:3px;background:#eef3f7;color:var(--ink2)}
+  .tag.live{background:#e5f3ec;color:var(--arr)}
+  .late{color:var(--late);font-weight:600}.early{color:var(--arr);font-weight:600}
+  .empty{padding:20px;color:var(--ink3)}
+  @media (max-width:800px){.kpis{grid-template-columns:repeat(2,1fr)}.hide-m{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><b>Timetable · Port de Barcelona</b><br><span>Next 7 days · Port of Barcelona open data, refreshed hourly</span></div>
+  <nav><a href="/">Live map</a><a class="on" href="/timetable.html">Timetable</a><a href="/simulator.html">Shore power simulator</a></nav>
+</header>
+<main>
+  <div class="bar">
+    <div class="seg" id="seg">
+      <button data-f="cruise" class="on">Cruise ships</button><button data-f="all">All ships</button>
+    </div>
+    <span class="src" id="src">loading…</span>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <table>
+    <thead><tr><th>Ship</th><th>Terminal · berth</th><th class="hide-m">From → to</th><th>Arrival</th><th>Departure</th><th class="num">Stay</th><th class="num">Delay</th><th class="hide-m">Status</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const sb = supabase.createClient(PORTBCN.url, PORTBCN.key);
+let calls = [], delays = {}, filter = "cruise";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tz = {timeZone: "Europe/Madrid"};
+const t = d => d ? new Date(d).toLocaleTimeString("en-GB", {...tz, hour:"2-digit", minute:"2-digit"}) : "–";
+const day = d => new Date(d).toLocaleDateString("en-GB", {...tz, weekday:"long", day:"numeric", month:"long"});
+const sameDay = (a, b) => a && b && day(a) === day(b);
+const title = s => String(s ?? "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+
+function render(){
+  const list = calls.filter(c => filter === "all" || c.is_cruise);
+  const now = Date.now();
+  const inPort = list.filter(c => Date.parse(c.eta) <= now && Date.parse(c.etd) > now).length;
+  const next24 = list.filter(c => Date.parse(c.eta) > now && Date.parse(c.eta) < now + 864e5).length;
+  const late = list.filter(c => (delays[c.call_id]?.arrival_delay_min ?? 0) > 15).length;
+  const hrs = list.reduce((a, c) => a + (c.hours_at_berth || 0), 0);
+  document.getElementById("kpis").innerHTML = [
+    [list.length, `${filter === "cruise" ? "cruise" : "ship"} calls, next 7 days`], [inPort, "at berth now"],
+    [next24, "arriving in next 24 h"], [Math.round(hrs).toLocaleString(), "hours at berth (7 days)"],
+  ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  let html = "", cur = null;
+  list.forEach(c => {
+    const d = day(c.eta);
+    if (d !== cur) { cur = d; html += `<tr class="day"><td colspan="8">${d}</td></tr>`; }
+    const dl = delays[c.call_id];
+    const dm = dl?.arrival_delay_min;
+    const delay = dm == null || Math.abs(dm) <= 15 ? `<span class="s">on time</span>`
+      : `<span class="${dm > 0 ? "late" : "early"}">${dm > 0 ? "+" : ""}${Math.round(dm)} min</span>`;
+    const live = Date.parse(c.eta) <= now && Date.parse(c.etd) > now;
+    html += `<tr>
+      <td><b>${esc(c.ship)}</b><div class="s">${esc(c.operator || c.agent || "")}${c.length_m ? " · " + c.length_m + " m" : ""}${filter === "all" ? " · " + esc(c.ship_type || "") : ""}</div></td>
+      <td>${esc(c.terminal_name ? title(c.terminal_name.replace("ADOSSAT/", "Adossat · ").replace("BARCELONA/", "")) : c.terminal || "")}<div class="s">berth ${esc(c.berth || "–")}</div></td>
+      <td class="hide-m">${esc(title(c.from_port_name) || "–")} → ${esc(title(c.to_port_name) || "–")}</td>
+      <td>${t(c.eta)}</td>
+      <td>${t(c.etd)}${sameDay(c.eta, c.etd) ? "" : `<div class="s">${c.etd ? new Date(c.etd).toLocaleDateString("en-GB", {...tz, weekday:"short", day:"numeric"}) : ""}</div>`}</td>
+      <td class="num">${c.hours_at_berth != null ? (+c.hours_at_berth).toFixed(1) + " h" : "–"}</td>
+      <td class="num">${dl ? delay : "<span class='s'>–</span>"}</td>
+      <td class="hide-m">${live ? `<span class="tag live">at berth</span>` : `<span class="tag">${esc(c.call_status || "planned")}</span>`}</td></tr>`;
+  });
+  document.getElementById("rows").innerHTML = html || `<tr><td colspan="8" class="empty">No calls in the next 7 days.</td></tr>`;
+}
+
+async function load(){
+  const [{data, error}, {data: dl}, {data: runs}] = await Promise.all([
+    sb.from("port_calls").select("call_id,ship,ship_type,is_cruise,operator,agent,length_m,terminal,terminal_name,berth,from_port_name,to_port_name,eta,etd,hours_at_berth,call_status")
+      .eq("dataset", "forecast_7d").order("eta"),
+    sb.from("call_delays").select("call_id,arrival_delay_min,departure_delay_min"),
+    sb.from("sync_runs").select("finished_at").eq("job","port").eq("ok", true).order("started_at",{ascending:false}).limit(1),
+  ]);
+  if (error) { document.getElementById("src").textContent = "Database not reachable"; return; }
+  calls = data || []; delays = Object.fromEntries((dl || []).map(d => [d.call_id, d]));
+  const r = runs && runs[0];
+  document.getElementById("src").textContent = r ? `Updated ${new Date(r.finished_at).toLocaleString("en-GB", {...tz, day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}` : "";
+  render();
+}
+document.getElementById("seg").onclick = e => {
+  if (!e.target.dataset.f) return;
+  filter = e.target.dataset.f;
+  [...e.currentTarget.children].forEach(b => b.classList.toggle("on", b === e.target));
+  render();
+};
+load(); setInterval(() => { if (document.visibilityState === "visible") load(); }, 300000);
+</script>
+</body>
+</html>

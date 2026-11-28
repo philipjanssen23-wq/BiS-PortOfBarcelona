@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ship traffic – Port de Barcelona (prototype)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{--navy:#0b3a5b;--line:#dde3e8;--ink:#1b2530;--ink2:#4a5866;--ink3:#7d8a96;
+        --arr:#1a7f4b;--lea:#c2571a;--anc:#7a5cb8;--mov:#1d6fa5;--inp:#0b3a5b;--pas:#9aa5b0}
+  html,body{margin:0;height:100%;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink)}
+  header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 20px;border-bottom:3px solid #0f5583}
+  header b{font-size:16px;font-weight:600}
+  header span{font-size:11.5px;color:rgba(255,255,255,.75)}
+  header nav{margin-left:auto;display:flex;gap:14px;font-size:12px}
+  header a{color:#fff;opacity:.85;text-decoration:none}
+  .wrap{display:grid;grid-template-columns:1fr 360px;height:calc(100% - 55px)}
+  #map{height:100%}
+  aside{border-left:1px solid var(--line);overflow:auto;background:#fff;display:flex;flex-direction:column}
+  .ah{padding:10px 14px;border-bottom:1px solid var(--line)}
+  .ah .t{display:flex;justify-content:space-between;align-items:baseline}
+  .ah b{font-size:13.5px}
+  .src{font-size:11px;color:var(--ink3)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{border:1px solid var(--line);border-radius:4px;padding:3px 7px;font-size:11.5px;cursor:pointer;user-select:none;background:#fff;color:var(--ink2)}
+  .chip.off{opacity:.4}
+  .chip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
+  .chip b{font-size:11.5px;color:var(--ink);margin-left:3px}
+  .opt{margin-top:8px;font-size:11.5px;color:var(--ink2)}
+  .grp{padding:7px 14px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);background:#f8fafb;border-bottom:1px solid var(--line)}
+  .item{padding:7px 14px;border-bottom:1px solid #eef1f4;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+  .item:hover{background:#f7fafc}
+  .item .n{font-weight:600}
+  .item .r{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .item .m,.item .rm{color:var(--ink3);font-size:11.5px}
+  .item .rm{text-align:right}
+  .note{padding:10px 14px;font-size:11.5px;color:var(--ink2);background:#fff8ec;border-bottom:1px solid var(--line)}
+  .empty{padding:14px;color:var(--ink3);font-size:12px}
+  .leaflet-div-icon{background:none;border:none}
+</style>
+</head>
+<body>
+<header>
+  <div><b>Ship traffic · Port de Barcelona</b><br><span>Ships in port, arriving and leaving · live AIS</span></div>
+  <nav><a href="/">Dashboard</a><a href="/map">Map</a><a href="/docs">API</a></nav>
+</header>
+<div class="wrap">
+  <div id="map"></div>
+  <aside>
+    <div class="ah">
+      <div class="t"><b>Ships <span id="count"></span></b><span class="src" id="src">loading…</span></div>
+      <div class="chips" id="chips"></div>
+      <label class="opt"><input type="checkbox" id="pax"> Passenger ships only (cruise, ferry)</label>
+    </div>
+    <div class="note" id="note" style="display:none"></div>
+    <div id="list"></div>
+  </aside>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const STATUS = {
+  arriving:       {label:"Arriving",        col:"var(--arr)", hex:"#1a7f4b"},
+  leaving:        {label:"Leaving",         col:"var(--lea)", hex:"#c2571a"},
+  anchored:       {label:"At anchor",       col:"var(--anc)", hex:"#7a5cb8"},
+  moving_in_port: {label:"Moving in port",  col:"var(--mov)", hex:"#1d6fa5"},
+  in_port:        {label:"In port",         col:"var(--inp)", hex:"#0b3a5b"},
+  passing:        {label:"Passing",         col:"var(--pas)", hex:"#9aa5b0"},
+};
+const hidden = new Set(["passing"]);
+const map = L.map("map").setView([41.33, 2.22], 11);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
+L.rectangle([[41.290, 2.100], [41.386, 2.195]], {color:"#0b3a5b", weight:1, dashArray:"4 4", fill:false})
+  .bindTooltip("Port area (approx.)").addTo(map);
+const layer = L.layerGroup().addTo(map);
+let last = null;
+
+function icon(s){
+  const c = STATUS[s.status]?.hex || "#9aa5b0";
+  const big = s.large_passenger ? 1.35 : 1;
+  if ((s.sog_kn || 0) >= 1 && s.cog != null && s.cog < 360) {      // moving: arrow in direction of travel
+    const w = 18*big;
+    return L.divIcon({iconSize:[w,w], iconAnchor:[w/2,w/2], html:
+      `<svg width="${w}" height="${w}" viewBox="0 0 20 20" style="transform:rotate(${s.cog}deg)">
+         <path d="M10 1 L17 18 L10 14 L3 18 Z" fill="${c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`});
+  }
+  const w = 12*big;
+  return L.divIcon({iconSize:[w,w], iconAnchor:[w/2,w/2], html:
+    `<svg width="${w}" height="${w}" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="${c}" stroke="#fff" stroke-width="1.5"/></svg>`});
+}
+const fmtEta = m => m == null ? "" : m < 60 ? `${m} min` : `${Math.floor(m/60)} h ${String(m%60).padStart(2,"0")}`;
+
+function render(){
+  if (!last) return;
+  const pax = document.getElementById("pax").checked;
+  const ships = (last.ships || []).filter(s => s.lat && s.lon && (!pax || s.passenger));
+  // chips with counts
+  const chips = document.getElementById("chips"); chips.innerHTML = "";
+  Object.entries(STATUS).forEach(([k, v]) => {
+    const n = ships.filter(s => s.status === k).length;
+    const el = document.createElement("span");
+    el.className = "chip" + (hidden.has(k) ? " off" : "");
+    el.innerHTML = `<i style="background:${v.col}"></i>${v.label}<b>${n}</b>`;
+    el.onclick = () => { hidden.has(k) ? hidden.delete(k) : hidden.add(k); render(); };
+    chips.appendChild(el);
+  });
+  const shown = ships.filter(s => !hidden.has(s.status));
+  document.getElementById("count").textContent = `(${shown.length})`;
+
+  layer.clearLayers();
+  const list = document.getElementById("list"); list.innerHTML = "";
+  let group = null;
+  shown.forEach(s => {
+    const st = STATUS[s.status] || STATUS.passing;
+    const name = s.name || s.ship || `MMSI ${s.mmsi}`;
+    if (s.track && s.track.length > 1)
+      L.polyline(s.track, {color: st.hex, weight: 2, opacity: .55}).addTo(layer);
+    const facts = [
+      s.sog_kn != null ? `${s.sog_kn.toFixed(1)} kn` : null,
+      s.length_m ? `${s.length_m} m` : null,
+      s.destination ? `→ ${s.destination}` : null,
+    ].filter(Boolean).join(" · ");
+    const right = s.status === "arriving" && s.eta_min != null ? `ETA ${fmtEta(s.eta_min)}`
+                : s.distance_nm != null && !["in_port","moving_in_port"].includes(s.status) ? `${s.distance_nm} nm` : "";
+    const m = L.marker([s.lat, s.lon], {icon: icon(s)})
+      .bindPopup(`<b>${name}</b><br>${st.label}${right ? " · " + right : ""}<br>${facts}`
+        + (s.imo ? `<br>IMO ${s.imo}` : "") + (s.ais_eta ? `<br>ETA reported by ship: ${s.ais_eta} UTC` : "")
+        + (s.approximate ? "<br><i>approximate position (terminal)</i>" : "")).addTo(layer);
+    if (s.status !== group) {
+      group = s.status;
+      const g = document.createElement("div"); g.className = "grp"; g.textContent = st.label; list.appendChild(g);
+    }
+    const div = document.createElement("div"); div.className = "item";
+    div.innerHTML = `<div class="n">${name}</div><div class="r" style="color:${st.col}">${right}</div>
+                     <div class="m">${facts || "&nbsp;"}</div><div class="rm">${s.distance_nm != null && right.startsWith("ETA") ? s.distance_nm + " nm" : ""}</div>`;
+    div.onclick = () => { map.setView([s.lat, s.lon], 14); m.openPopup(); };
+    list.appendChild(div);
+  });
+  if (!shown.length) list.innerHTML = `<div class="empty">No ships in the selected groups yet.</div>`;
+}
+
+async function load(){
+  try { last = await (await fetch("/api/positions")).json(); }
+  catch(e){ document.getElementById("src").textContent = "API not reachable – run: python -m portbcn serve"; return; }
+  const note = document.getElementById("note");
+  if (last.source === "ais") {
+    const t = last.tracker || {};
+    document.getElementById("src").textContent = `Live AIS · listening since ${(t.listening_since||"").slice(11,16)} UTC`;
+    const mins = t.listening_since ? (Date.now() - Date.parse(t.listening_since)) / 60000 : 99;
+    note.style.display = mins < 6 || t.error ? "block" : "none";
+    note.textContent = t.error ? `AIS feed problem: ${t.error} (reconnecting)` :
+      "Collecting… ships at berth report every 3 min and their type/length every 6 min, so the list fills up over the first few minutes.";
+  } else {
+    document.getElementById("src").textContent = "Ships in port today";
+    note.style.display = "block";
+    note.textContent = "No AIS key set: only ships in port, at the approximate position of their terminal. Add AISSTREAM_API_KEY to .env for live traffic.";
+  }
+  render();
+}
+document.getElementById("pax").onchange = render;
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
