@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works: Port of Barcelona shore power tool</title>
+<style>
+  :root{--navy:#0b3a5b;--blue:#1d6fa5;--blue-l:#e3eef6;--line:#dde3e8;--line2:#eef1f4;--bg:#f4f6f8;--ink:#1b2530;--ink2:#4a5866;--ink3:#7d8a96;
+        --green:#2f7d4f;--green-l:#e4f2ea;--amber:#b26a00;--amber-l:#fbf0dc;--red:#b3392f;--red-l:#f8e5e3;--sb:#3ecf8e;--sb-l:#e7f8f0}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+  .hwrap{max-width:1120px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:18px}
+  header b{font-size:15px}
+  header nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+  header nav a{font-size:12.5px;font-weight:600;color:var(--ink2);text-decoration:none;padding:6px 10px;border-radius:8px}
+  header nav a:hover{background:var(--bg);color:var(--ink)}
+  main{max-width:1120px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:28px;letter-spacing:-.02em;margin:6px 0 8px}
+  .lead{font-size:16px;color:var(--ink2);max-width:780px;margin:0 0 26px}
+  h2{font-size:20px;letter-spacing:-.01em;margin:44px 0 6px;scroll-margin-top:70px}
+  h2 + .sub{color:var(--ink2);margin:0 0 16px;max-width:820px}
+  h3{font-size:15px;margin:0 0 6px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .diagram{padding:10px 6px}
+  .diagram svg{width:100%;height:auto;display:block}
+  svg text{font-family:inherit}
+  .k{display:inline-block;font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
+  .tag{display:inline-block;font-size:11px;font-weight:650;padding:2px 8px;border-radius:999px;margin-right:4px}
+  .t-sb{background:var(--sb-l);color:#1d7a50}.t-vc{background:#eceff2;color:#111}.t-loc{background:var(--blue-l);color:var(--navy)}
+  .ok{background:var(--green-l);color:var(--green)}.est{background:var(--amber-l);color:var(--amber)}.down{background:var(--red-l);color:var(--red)}
+  ul{padding-left:18px;margin:6px 0}
+  li{margin:3px 0}
+  code{font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f1f4f7;border:1px solid var(--line2);padding:1px 5px;border-radius:5px}
+  pre{font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:#0f2233;color:#dbe7f1;padding:14px 16px;border-radius:12px;overflow:auto;margin:8px 0 0}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);padding:8px 10px;border-bottom:1px solid var(--line);background:#fafbfc}
+  td{padding:9px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  .tbl{padding:0;overflow:hidden}
+  .formula{font-weight:600;color:var(--navy)}
+  .muted{color:var(--ink3)}
+  .note{font-size:13px;color:var(--ink2);background:#fff;border-left:3px solid var(--blue);padding:10px 14px;border-radius:0 10px 10px 0;margin-top:14px}
+  footer{max-width:1120px;margin:0 auto;padding:0 24px 40px;font-size:12px;color:var(--ink3)}
+  @media (max-width:860px){.grid2,.grid3{grid-template-columns:1fr}.hwrap nav{display:none}}
+</style>
+</head>
+<body>
+<header><div class="hwrap"><b>Port of Barcelona shore power tool</b><span class="muted" style="font-size:12.5px">How it works</span>
+  <nav><a href="#picture">Big picture</a><a href="#roles">Supabase and Vercel</a><a href="#scripts">Scripts</a><a href="#model">From data to numbers</a><a href="#schedule">Schedule</a><a href="#status">Status</a><a href="#run">Run it</a></nav></div></header>
+
+<main>
+  <span class="k">BiS Group 4, Esade MiBA</span>
+  <h1>How the tool works</h1>
+  <p class="lead">Four public data sources are collected automatically in a Supabase database. A website hosted on Vercel reads that database and shows three pages: a live ship map, a timetable, and a shore power simulator that replays any real day under the 2028 or 2030 scenario.</p>
+
+  <!-- ===== big picture ===== -->
+  <h2 id="picture">1. The big picture</h2>
+  <p class="sub">Data flows from left to right. Nothing on the website writes data; everything is collected on a schedule inside Supabase.</p>
+  <div class="card diagram">
+    <svg viewBox="0 0 1060 470" role="img" aria-label="Architecture diagram">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d8a96"/></marker></defs>
+      <!-- column titles -->
+      <text x="105" y="22" font-size="11" font-weight="700" fill="#7d8a96" text-anchor="middle" letter-spacing=".06em">SOURCES</text>
+      <text x="395" y="22" font-size="11" font-weight="700" fill="#7d8a96" text-anchor="middle" letter-spacing=".06em">SUPABASE (COLLECT AND STORE)</text>
+      <text x="880" y="22" font-size="11" font-weight="700" fill="#7d8a96" text-anchor="middle" letter-spacing=".06em">VERCEL (SHOW)</text>
+      <!-- sources -->
+      <g font-size="12.5">
+        <rect x="10" y="40" width="190" height="62" rx="10" fill="#fff" stroke="#dde3e8"/><text x="24" y="64" font-weight="650">Port of Barcelona</text><text x="24" y="84" fill="#4a5866" font-size="11.5">open data: port calls, forecast</text>
+        <rect x="10" y="118" width="190" height="62" rx="10" fill="#fff" stroke="#dde3e8"/><text x="24" y="142" font-weight="650">aisstream.io</text><text x="24" y="162" fill="#4a5866" font-size="11.5">live AIS ship positions</text>
+        <rect x="10" y="196" width="190" height="62" rx="10" fill="#fff" stroke="#dde3e8"/><text x="24" y="220" font-weight="650">Open-Meteo</text><text x="24" y="240" fill="#4a5866" font-size="11.5">hourly temperature</text>
+        <rect x="10" y="274" width="190" height="62" rx="10" fill="#fff" stroke="#dde3e8"/><text x="24" y="298" font-weight="650">Red Eléctrica</text><text x="24" y="318" fill="#4a5866" font-size="11.5">grid CO₂ and prices</text>
+      </g>
+      <!-- supabase box -->
+      <rect x="240" y="34" width="420" height="412" rx="16" fill="#f3fbf7" stroke="#bfe9d3"/>
+      <rect x="258" y="50" width="160" height="44" rx="9" fill="#fff" stroke="#bfe9d3"/><text x="272" y="70" font-size="12.5" font-weight="650">port-sync</text><text x="272" y="86" font-size="11" fill="#4a5866">hourly and nightly</text>
+      <rect x="258" y="128" width="160" height="44" rx="9" fill="#fff" stroke="#bfe9d3"/><text x="272" y="148" font-size="12.5" font-weight="650">ais-sync</text><text x="272" y="164" font-size="11" fill="#4a5866">every 2 minutes</text>
+      <rect x="258" y="206" width="160" height="110" rx="9" fill="#fff" stroke="#bfe9d3"/><text x="272" y="226" font-size="12.5" font-weight="650">ref-sync</text><text x="272" y="242" font-size="11" fill="#4a5866">daily: weather, grid,</text><text x="272" y="256" font-size="11" fill="#4a5866">prices, ship register</text>
+      <text x="272" y="300" font-size="10.5" fill="#1d7a50">edge functions (TypeScript)</text>
+      <rect x="258" y="340" width="160" height="88" rx="9" fill="#fff" stroke="#bfe9d3"/><text x="272" y="362" font-size="12.5" font-weight="650">pg_cron scheduler</text><text x="272" y="380" font-size="11" fill="#4a5866">starts each function</text><text x="272" y="394" font-size="11" fill="#4a5866">on time, inside the</text><text x="272" y="408" font-size="11" fill="#4a5866">database</text>
+      <path d="M338 340 L338 318" stroke="#3ecf8e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+      <!-- database -->
+      <rect x="462" y="50" width="180" height="378" rx="12" fill="#fff" stroke="#bfe9d3"/>
+      <text x="476" y="74" font-size="12.5" font-weight="700">Postgres database</text>
+      <g font-size="11.5" fill="#1b2530">
+        <text x="476" y="100">port_calls</text><text x="476" y="120">forecast_snapshots</text><text x="476" y="140">call_delays (view)</text><text x="476" y="160">cruise_days (view)</text>
+        <text x="476" y="186">ships_live</text>
+        <text x="476" y="212">weather_hourly</text><text x="476" y="232">grid_daily</text><text x="476" y="252">price_hourly</text><text x="476" y="272">ships_ref</text>
+        <text x="476" y="298">sync_runs (log)</text>
+      </g>
+      <text x="476" y="330" font-size="10.5" fill="#4a5866">Row level security:</text><text x="476" y="345" font-size="10.5" fill="#4a5866">website may only read</text>
+      <text x="476" y="372" font-size="10.5" fill="#4a5866">Secret AIS key stored</text><text x="476" y="387" font-size="10.5" fill="#4a5866">in Supabase, never</text><text x="476" y="402" font-size="10.5" fill="#4a5866">in the website</text>
+      <!-- arrows sources to functions -->
+      <g stroke="#7d8a96" stroke-width="1.5" fill="none">
+        <path d="M200 71 L258 71" marker-end="url(#ar)"/>
+        <path d="M200 149 L258 149" marker-end="url(#ar)"/>
+        <path d="M200 227 L258 240" marker-end="url(#ar)"/>
+        <path d="M200 305 L258 280" marker-end="url(#ar)"/>
+        <path d="M200 80 C 230 120, 230 240, 258 262" stroke-dasharray="3 3" marker-end="url(#ar)"/>
+        <path d="M418 72 L462 100" marker-end="url(#ar)"/>
+        <path d="M418 150 L462 182" marker-end="url(#ar)"/>
+        <path d="M418 250 L462 240" marker-end="url(#ar)"/>
+      </g>
+      <!-- vercel -->
+      <rect x="720" y="40" width="330" height="270" rx="16" fill="#fff" stroke="#dde3e8"/>
+      <text x="740" y="66" font-size="12.5" font-weight="700">Website, folder web/</text>
+      <rect x="740" y="80" width="290" height="50" rx="9" fill="#f8fafb" stroke="#eef1f4"/><text x="754" y="101" font-size="12.5" font-weight="650">Live map</text><text x="754" y="119" font-size="11" fill="#4a5866">reads ships_live every 60 s</text>
+      <rect x="740" y="140" width="290" height="50" rx="9" fill="#f8fafb" stroke="#eef1f4"/><text x="754" y="161" font-size="12.5" font-weight="650">Timetable</text><text x="754" y="179" font-size="11" fill="#4a5866">reads port_calls and call_delays</text>
+      <rect x="740" y="200" width="290" height="62" rx="9" fill="#f8fafb" stroke="#eef1f4"/><text x="754" y="221" font-size="12.5" font-weight="650">Shore power simulator</text><text x="754" y="239" font-size="11" fill="#4a5866">reads one day of calls, weather, grid,</text><text x="754" y="253" font-size="11" fill="#4a5866">prices; runs the model in the browser</text>
+      <text x="740" y="292" font-size="10.5" fill="#4a5866">Plain HTML, no server code. Redeploys on every git push.</text>
+      <path d="M642 200 C 690 200, 690 170, 720 170" stroke="#1d6fa5" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+      <text x="650" y="160" font-size="10.5" fill="#1d6fa5" font-weight="650">read only</text>
+      <!-- github -->
+      <rect x="720" y="340" width="150" height="62" rx="12" fill="#fff" stroke="#dde3e8"/><text x="734" y="364" font-size="12.5" font-weight="650">GitHub repo</text><text x="734" y="382" font-size="11" fill="#4a5866">all code lives here</text>
+      <path d="M795 340 L795 312" stroke="#7d8a96" stroke-width="1.5" marker-end="url(#ar)"/>
+      <text x="803" y="330" font-size="10.5" fill="#4a5866">git push deploys</text>
+      <rect x="890" y="340" width="160" height="62" rx="12" fill="#fff" stroke="#dde3e8"/><text x="904" y="364" font-size="12.5" font-weight="650">Your browser</text><text x="904" y="382" font-size="11" fill="#4a5866">opens the Vercel URL</text>
+      <path d="M970 340 L970 312" stroke="#7d8a96" stroke-width="1.5" marker-end="url(#ar)"/>
+    </svg>
+  </div>
+
+  <!-- ===== roles ===== -->
+  <h2 id="roles">2. How Supabase and Vercel work together</h2>
+  <p class="sub">They split the job: Supabase collects and stores the data, Vercel only serves the web pages. Both are on free plans.</p>
+  <div class="grid2">
+    <div class="card"><span class="tag t-sb">Supabase</span><h3>Back end: collect, store, schedule</h3>
+      <ul>
+        <li><b>Edge functions</b> are small TypeScript programs that download data and write it to the database.</li>
+        <li><b>pg_cron</b> starts them on a timetable, from inside the database. No laptop needs to be on.</li>
+        <li><b>Postgres</b> stores everything (115 MB of the 500 MB free limit).</li>
+        <li><b>Secrets</b>: the aisstream key is stored as an edge function secret and never leaves Supabase.</li>
+        <li><b>Row level security</b>: anyone with the public key can read, nobody can write.</li>
+      </ul></div>
+    <div class="card"><span class="tag t-vc">Vercel</span><h3>Front end: serve the pages</h3>
+      <ul>
+        <li>Hosts the folder <code>web/</code> as plain HTML, CSS and JavaScript.</li>
+        <li>Each page uses the Supabase JavaScript library and the <b>publishable key</b> in <code>web/config.js</code> to read tables directly.</li>
+        <li>No server code runs on Vercel. All calculations happen in the visitor's browser.</li>
+        <li>Connected to the GitHub repo: every <code>git push</code> publishes a new version within a minute.</li>
+      </ul></div>
+  </div>
+  <div class="note">Why not one service for everything? Vercel's free plan only allows a scheduled job once per day, but the AIS feed needs one every 2 minutes. Supabase's free plan allows that, so the schedule lives there.</div>
+
+  <!-- ===== scripts ===== -->
+  <h2 id="scripts">3. The scripts, one by one</h2>
+  <p class="sub">All code is in the repo. Supabase functions in <code>supabase/functions/</code>, website in <code>web/</code>, local tools in <code>portbcn/</code>.</p>
+  <div class="grid3">
+    <div class="card"><span class="tag t-sb">every 2 min</span><h3>ais-sync</h3>
+      <p>Opens the aisstream WebSocket for 105 seconds for the area within about 25 nm of Barcelona. Merges new positions with each ship's stored track and classifies it:</p>
+      <ul><li><b>In port</b>: inside the port area, under 1 knot</li><li><b>Arriving / leaving</b>: getting closer or further from the harbour entrance over its track, else by course</li><li><b>At anchor</b>: outside, stopped</li><li><b>Passing</b>: moving but not towards or away</li></ul>
+      <p class="muted">Writes ships_live. Drops ships not heard for 6 hours.</p></div>
+    <div class="card"><span class="tag t-sb">hourly and nightly</span><h3>port-sync</h3>
+      <p><b>Hourly</b>: downloads the 7-day forecast, ships in port and today's calls, and saves a copy of the forecast so later changes show up as delays.</p>
+      <p><b>Nightly</b>: reloads this year's arrivals and departures.</p>
+      <p>Renames the Catalan columns, converts times to UTC, keeps the original row, and works around portal problems (retries, mirror server, direct file links, remembered links, a time budget).</p>
+      <p class="muted">Writes port_calls, forecast_snapshots.</p></div>
+    <div class="card"><span class="tag t-sb">daily</span><h3>ref-sync</h3>
+      <p>Loads only what is missing since the last run:</p>
+      <ul><li>Hourly temperature from Open-Meteo</li><li>Daily grid CO₂ intensity from Red Eléctrica</li><li>Hourly spot prices from Red Eléctrica</li><li>The port's ship register (gross tonnage, year built) when the portal is online</li></ul>
+      <p class="muted">Writes weather_hourly, grid_daily, price_hourly, ships_ref.</p></div>
+    <div class="card"><span class="tag t-vc">page</span><h3>Live map</h3>
+      <p>Shows ships_live from the last 30 minutes on an OpenStreetMap background. Filter cards per status, next arrival with ETA, track lines. Refreshes every 60 seconds while the tab is visible.</p></div>
+    <div class="card"><span class="tag t-vc">page</span><h3>Timetable</h3>
+      <p>Next 7 days of calls from the forecast, cruise only or all ships, with terminal, berth, origin, destination, stay and delay (from call_delays).</p></div>
+    <div class="card"><span class="tag t-vc">page</span><h3>Shore power simulator</h3>
+      <p>Loads one day (calls, temperature, grid CO₂, prices), then runs the allocation model in the browser with the settings from the scenario panel. Changing a setting recomputes instantly.</p></div>
+  </div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card"><span class="tag t-loc">laptop</span><h3>Local Python package, portbcn</h3>
+      <p>The same downloads for offline analysis in pandas, saved as CSV in <code>data/processed/</code>. Also a local version of the map with its own AIS listener (<code>python -m portbcn serve</code>). Not needed for the hosted site.</p></div>
+    <div class="card"><span class="tag t-sb">database</span><h3>Database helpers</h3>
+      <ul><li>A trigger sets <b>is_cruise</b> on every row: ship type Passatge means cruise (ferries are Transbordadors).</li><li><b>fill_in_port_types</b> copies ship types to the in-port list by IMO.</li><li>A daily job keeps only the first and latest forecast copy per call, to stay within the free size limit.</li></ul></div>
+  </div>
+
+  <!-- ===== model ===== -->
+  <h2 id="model">4. From data to numbers</h2>
+  <p class="sub">What the simulator computes for the chosen day and scenario. All parameter values are in the Excel file, sheet Assumptions.</p>
+  <div class="card diagram">
+    <svg viewBox="0 0 1060 300" role="img" aria-label="Calculation chain">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d8a96"/></marker></defs>
+      <g font-size="12">
+        <rect x="10" y="20" width="170" height="46" rx="9" fill="#fff" stroke="#dde3e8"/><text x="22" y="40" font-weight="650">Ship length or GT</text><text x="22" y="56" font-size="10.5" fill="#4a5866">port_calls, ships_ref</text>
+        <rect x="10" y="80" width="170" height="46" rx="9" fill="#fff" stroke="#dde3e8"/><text x="22" y="100" font-weight="650">Hourly temperature</text><text x="22" y="116" font-size="10.5" fill="#4a5866">weather_hourly</text>
+        <rect x="10" y="140" width="170" height="46" rx="9" fill="#fff" stroke="#dde3e8"/><text x="22" y="160" font-weight="650">Arrival and departure</text><text x="22" y="176" font-size="10.5" fill="#4a5866">port_calls (UTC)</text>
+        <rect x="10" y="200" width="170" height="46" rx="9" fill="#fff" stroke="#dde3e8"/><text x="22" y="220" font-weight="650">Scenario panel</text><text x="22" y="236" font-size="10.5" fill="#4a5866">points, grid, share, rules</text>
+
+        <rect x="240" y="40" width="190" height="66" rx="10" fill="#e3eef6" stroke="#b9d3e6"/><text x="254" y="62" font-weight="700" fill="#0b3a5b">Power demand</text><text x="254" y="80" font-size="10.5" fill="#4a5866">GT x 0.045 kW x (1 + 2.5% per</text><text x="254" y="94" font-size="10.5" fill="#4a5866">°C above 20 °C)</text>
+        <rect x="240" y="150" width="190" height="80" rx="10" fill="#e3eef6" stroke="#b9d3e6"/><text x="254" y="172" font-weight="700" fill="#0b3a5b">Allocation</text><text x="254" y="190" font-size="10.5" fill="#4a5866">equipped, stay at least 2 h,</text><text x="254" y="204" font-size="10.5" fill="#4a5866">free point, under grid limit;</text><text x="254" y="218" font-size="10.5" fill="#4a5866">most CO₂ saved first</text>
+
+        <rect x="490" y="95" width="190" height="66" rx="10" fill="#0b3a5b"/><text x="504" y="118" font-weight="700" fill="#fff">Energy on shore power</text><text x="504" y="138" font-size="10.5" fill="#cfe0ee">sum of demand x time while</text><text x="504" y="152" font-size="10.5" fill="#cfe0ee">connected, 15 min steps (MWh)</text>
+
+        <rect x="740" y="10" width="200" height="50" rx="9" fill="#fff" stroke="#dde3e8"/><text x="752" y="31" font-weight="650">CO₂ avoided</text><text x="752" y="48" font-size="10.5" fill="#4a5866">MWh x (0.69 minus grid CO₂)</text>
+        <rect x="740" y="70" width="200" height="50" rx="9" fill="#fff" stroke="#dde3e8"/><text x="752" y="91" font-weight="650">NOx avoided</text><text x="752" y="108" font-size="10.5" fill="#4a5866">MWh x 10 kg</text>
+        <rect x="740" y="130" width="200" height="50" rx="9" fill="#fff" stroke="#dde3e8"/><text x="752" y="151" font-weight="650">Energy cost</text><text x="752" y="168" font-size="10.5" fill="#4a5866">spot + €40 vs €150 per MWh</text>
+        <rect x="740" y="190" width="200" height="50" rx="9" fill="#fff" stroke="#dde3e8"/><text x="752" y="211" font-weight="650">Calls on shore power</text><text x="752" y="228" font-size="10.5" fill="#4a5866">vs EU target of 90%</text>
+        <rect x="740" y="250" width="200" height="40" rx="9" fill="#fff" stroke="#dde3e8"/><text x="752" y="275" font-weight="650">Peak grid load</text>
+
+        <rect x="960" y="10" width="90" height="50" rx="9" fill="#f8fafb" stroke="#eef1f4"/><text x="970" y="31" font-size="10.5" fill="#4a5866">grid_daily</text><text x="970" y="47" font-size="10.5" fill="#4a5866">Red Eléctrica</text>
+        <rect x="960" y="130" width="90" height="50" rx="9" fill="#f8fafb" stroke="#eef1f4"/><text x="970" y="151" font-size="10.5" fill="#4a5866">price_hourly</text><text x="970" y="167" font-size="10.5" fill="#4a5866">Red Eléctrica</text>
+      </g>
+      <g stroke="#7d8a96" stroke-width="1.5" fill="none">
+        <path d="M180 43 L240 66" marker-end="url(#ar2)"/><path d="M180 103 L240 82" marker-end="url(#ar2)"/>
+        <path d="M180 163 L240 180" marker-end="url(#ar2)"/><path d="M180 223 L240 205" marker-end="url(#ar2)"/>
+        <path d="M335 106 L335 150" marker-end="url(#ar2)"/>
+        <path d="M430 92 L490 118" marker-end="url(#ar2)"/><path d="M430 185 L490 145" marker-end="url(#ar2)"/>
+        <path d="M680 120 L740 35" marker-end="url(#ar2)"/><path d="M680 125 L740 95" marker-end="url(#ar2)"/><path d="M680 130 L740 155" marker-end="url(#ar2)"/>
+        <path d="M430 200 L740 215" marker-end="url(#ar2)"/><path d="M430 215 L740 268" marker-end="url(#ar2)"/>
+        <path d="M960 35 L940 35" marker-end="url(#ar2)"/><path d="M960 155 L940 155" marker-end="url(#ar2)"/>
+      </g>
+    </svg>
+  </div>
+  <div class="card tbl" style="margin-top:14px">
+    <table>
+      <thead><tr><th style="width:24%">Number in the tool</th><th style="width:40%">How it is computed</th><th>Data behind it</th></tr></thead>
+      <tbody>
+        <tr><td>Demand per ship (MW)</td><td class="formula">GT x 0.045 kW per GT x (1 + 0.025 x degrees above 20 °C)</td><td>GT from the ship register, or estimated from length as 0.00251 x length ^ 3.1 (marked est); hourly temperature</td></tr>
+        <tr><td>Emissions per hour on fuel</td><td class="formula">Demand x 0.69 t CO₂ per MWh, and x 10 kg NOx per MWh</td><td>Assumptions; 0.69 = 0.215 t fuel per MWh x 3.206 t CO₂ per t fuel</td></tr>
+        <tr><td>Who connects</td><td class="formula">Sorted by CO₂ saved (or first come). Connect if equipped, stay of at least 2 h, a point free for the whole window, total load under the grid limit</td><td>Scenario panel: points per terminal (2028: D, E, G, H; 2030: plus C), own or any terminal, grid capacity, share equipped, connect time</td></tr>
+        <tr><td>Moved ships</td><td class="formula">Ships that used A, B, the old C or the Moll de Barcelona terminals may use any free point</td><td>Moll Adossat goes from 7 to 5 cruise terminals</td></tr>
+        <tr><td>Calls on shore power</td><td class="formula">Connected calls / all cruise calls of the day</td><td>Allocation result; compared with the 90% EU target for 2030</td></tr>
+        <tr><td>CO₂ avoided</td><td class="formula">MWh on shore power x (0.69 minus grid CO₂ of that day)</td><td>grid_daily, Red Eléctrica</td></tr>
+        <tr><td>Energy cost</td><td class="formula">Shore: MWh x (hourly spot price + €40). Fuel: MWh x €150</td><td>price_hourly; assumptions (fuel cost = €700 per t x 0.215 t per MWh)</td></tr>
+        <tr><td>Live map status and ETA</td><td class="formula">Position against the port area; trend of the distance to the harbour entrance; ETA = distance / speed</td><td>ships_live (AIS)</td></tr>
+        <tr><td>Timetable delay</td><td class="formula">Latest planned arrival minus first planned arrival of the same call</td><td>forecast_snapshots (hourly copies)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== schedule ===== -->
+  <h2 id="schedule">5. Daily schedule</h2>
+  <p class="sub">All times UTC (Barcelona is one hour ahead in winter).</p>
+  <div class="card tbl">
+    <table>
+      <thead><tr><th>Job</th><th>When</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td><b>ais-sync</b></td><td>every 2 minutes</td><td>Live ship positions and status</td></tr>
+        <tr><td><b>port-sync</b></td><td>every hour at :07</td><td>7-day forecast, ships in port, today's calls, forecast copy</td></tr>
+        <tr><td><b>port-sync</b> (history)</td><td>03:37</td><td>This year's arrivals and departures</td></tr>
+        <tr><td><b>prune snapshots</b></td><td>04:23</td><td>Keep only first and latest forecast copy per call</td></tr>
+        <tr><td><b>ref-sync</b></td><td>05:17</td><td>Weather, grid CO₂, prices, ship register</td></tr>
+        <tr><td><b>Website</b></td><td>on every git push</td><td>Vercel publishes the new version of web/</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== status ===== -->
+  <h2 id="status">6. Status on 28 November 2026</h2>
+  <p class="sub">Details and owners in the Excel file, sheets Data sources and Gaps.</p>
+  <div class="card tbl">
+    <table>
+      <thead><tr><th>Data</th><th>Status</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td>Port calls 2024 to 2026 (arrivals)</td><td><span class="tag ok">Loaded</span></td><td>29,773 calls, 2,577 of them cruise</td></tr>
+        <tr><td>Live AIS</td><td><span class="tag ok">Live</span></td><td>About 60 to 120 ships tracked around the port</td></tr>
+        <tr><td>Temperature, grid CO₂, prices</td><td><span class="tag ok">Loaded</span></td><td>January 2024 to November 2026, refreshed daily</td></tr>
+        <tr><td>Hourly forecast, ships in port</td><td><span class="tag down">Source down</span></td><td>Port portal not answering since 28 Nov afternoon; retried hourly, last good copy shown</td></tr>
+        <tr><td>Gross tonnage</td><td><span class="tag est">Estimated</span></td><td>From length until the ship register is reachable</td></tr>
+        <tr><td>Ships equipped for shore power</td><td><span class="tag est">Estimated</span></td><td>Adjustable share until the team fills ships_ref</td></tr>
+        <tr><td>Connection points per year</td><td><span class="tag est">Assumption</span></td><td>2028: 4, 2030: 5; to confirm with the port</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== run ===== -->
+  <h2 id="run">7. Run and maintain it</h2>
+  <div class="grid2">
+    <div class="card"><h3>Publish a change to the website</h3>
+<pre>git add -A
+git commit -m "Describe the change"
+git push</pre>
+      <p class="muted" style="margin-top:8px">Vercel redeploys automatically. Hard refresh the page (Cmd + Shift + R) to see it.</p></div>
+    <div class="card"><h3>Check the data collection</h3>
+      <p>In the Supabase dashboard, open <b>Table editor</b>, table <b>sync_runs</b>. Each run has a line with ok (true or false) and a message with row counts or the error.</p>
+      <p>To add an equipped ship: table <b>ships_ref</b>, insert a row with imo, ops_ready = true and a source.</p></div>
+    <div class="card"><h3>Work locally in Python</h3>
+<pre>python -m portbcn check        # is the portal reachable?
+python -m portbcn history --years 2025
+python -m portbcn ais --seconds 360
+python -m portbcn serve        # local map on port 8000</pre></div>
+    <div class="card"><h3>Free plan limits to keep in mind</h3>
+      <ul><li>Supabase: 500 MB database (now 115 MB), 500,000 function calls a month (we use about 23,000).</li><li>Supabase pauses a project after 7 days without activity; check the site the day before the defence.</li><li>Vercel Hobby: personal, non-commercial use, which a course project is.</li></ul></div>
+  </div>
+</main>
+<footer>Student prototype for the Esade MiBA course Business in Society, Group 4. Not an official Port de Barcelona website and not operational data.</footer>
+</body>
+</html>
