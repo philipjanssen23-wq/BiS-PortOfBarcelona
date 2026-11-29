@@ -79,3 +79,5 @@ header.site{position:relative;z-index:1000;height:64px;flex-shrink:0;display:gri
 /* ---------- disclosure at the bottom of every page ---------- */
 .disclaimer{padding:14px 20px 22px;font-size:11.5px;line-height:1.5;color:var(--ink3);text-align:center}
 .disclaimer.in-aside{padding:16px 14px 18px;text-align:left;border-top:1px solid var(--line2);margin-top:8px}
+
+.disclaimer a.logout{margin-left:8px;color:var(--ink2);font-weight:600;text-decoration:underline;text-underline-offset:2px}

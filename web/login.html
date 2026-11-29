@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Log in, Port de Barcelona shore power (student prototype)</title>
+<style>
+  :root{--navy:#0b3a5b;--port-blue:#0073cf;--line:#dde3e8;--bg:#f4f6f8;--ink:#1b2530;--ink2:#4a5866;--ink3:#7d8a96;--red:#b4232c;--ease-out:cubic-bezier(0.23,1,0.32,1)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  body{min-height:100vh;display:grid;place-items:center;padding:24px;
+    background:radial-gradient(1200px 600px at 80% -10%,#dceaf6 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#e4eef7 0%,transparent 60%),var(--bg)}
+  .card{width:100%;max-width:400px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px 28px 22px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05),0 18px 40px -18px rgba(11,58,91,.25)}
+  @starting-style{.card{opacity:0;transform:translateY(6px) scale(.99)}}
+  .card{transition:opacity 260ms var(--ease-out),transform 260ms var(--ease-out)}
+  .brand{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+  .brand img.port{height:36px}.brand img.esade{height:16px;margin-top:2px}
+  .sep{width:1px;height:28px;background:var(--line)}
+  h1{font-size:19px;letter-spacing:-.01em;margin:0 0 4px}
+  p.sub{margin:0 0 20px;color:var(--ink2);font-size:13.5px}
+  label{display:block;font-size:12px;font-weight:600;color:var(--ink2);margin-bottom:6px}
+  .field{position:relative}
+  input[type=password],input[type=text]{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:0 44px 0 12px;font:inherit;font-size:15px;color:var(--ink);background:#fbfcfd;
+    transition:border-color 150ms ease,box-shadow 150ms ease,background-color 150ms ease}
+  input:focus{outline:none;border-color:var(--port-blue);box-shadow:0 0 0 3px rgba(0,115,207,.15);background:#fff}
+  .eye{position:absolute;right:6px;top:6px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--ink3);cursor:pointer;display:grid;place-items:center}
+  .eye:hover{background:#eef1f4;color:var(--ink)}
+  button.go{margin-top:14px;width:100%;height:42px;border:0;border-radius:10px;background:var(--navy);color:#fff;font:inherit;font-weight:650;font-size:14.5px;cursor:pointer;
+    box-shadow:0 1px 2px rgba(11,58,91,.25),0 8px 18px -8px rgba(11,58,91,.5);transition:transform 160ms var(--ease-out),background-color 150ms ease}
+  button.go:hover{background:#0f4a72}
+  button.go:active{transform:scale(.98)}
+  .err{display:none;margin-top:12px;padding:9px 12px;border-radius:9px;background:#fbeaea;color:var(--red);font-size:13px}
+  .err.on{display:block}
+  .foot{margin-top:18px;padding-top:14px;border-top:1px solid #eef1f4;font-size:11.5px;color:var(--ink3);line-height:1.5}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <img class="port" src="/assets/port-barcelona.svg" alt="Port de Barcelona">
+      <span class="sep"></span>
+      <img class="esade" src="/assets/esade.png" alt="Esade">
+    </div>
+    <h1>Cruise shore power planner</h1>
+    <p class="sub">This prototype is shared only with the project team and the course. Please enter the password.</p>
+    <form method="post" action="/login">
+      <input type="hidden" name="next" id="next" value="/">
+      <label for="pw">Password</label>
+      <div class="field">
+        <input type="password" id="pw" name="password" autocomplete="current-password" required autofocus>
+        <button type="button" class="eye" id="eye" aria-label="Show password" title="Show password">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <button class="go" type="submit">Log in</button>
+      <div class="err" id="err">Wrong password. Please try again.</div>
+    </form>
+    <div class="foot">Student prototype for the Esade MiBA course Business in Society, Group 4. Not an official Port de Barcelona website.</div>
+  </main>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById("next").value = q.get("next") || "/";
+  if (q.get("err") === "1") document.getElementById("err").classList.add("on");
+  if (q.get("err") === "2") { const e = document.getElementById("err"); e.textContent = "The password is not set up yet on the server."; e.classList.add("on"); }
+  const pw = document.getElementById("pw"), eye = document.getElementById("eye");
+  eye.onclick = () => { const show = pw.type === "password"; pw.type = show ? "text" : "password"; eye.setAttribute("aria-label", show ? "Hide password" : "Show password"); pw.focus(); };
+</script>
+</body>
+</html>
