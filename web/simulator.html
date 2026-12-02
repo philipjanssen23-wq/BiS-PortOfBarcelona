@@ -338,7 +338,7 @@ function render(){
   const k = [
     ["Cruise ships at berth", m.calls, `${m.ready} of them can plug in (${S.year} assumption)`, true],
     ["Ships connected", `${m.connected} of ${m.ready}`, "of the ships that can plug in"],
-    ["Calls on shore power", pct + "%", `of ${m.eligibleAtBerth} staying 2 h or more · <span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`],
+    ["Calls on shore power", pct + "%", `of ${m.eligibleAtBerth} staying 2 h or more, <span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`],
     ["Energy from shore power", m.mwh.toFixed(0) + " MWh", `of ${m.mwhNeed.toFixed(0)} MWh ships need at berth`],
     ["CO₂ avoided", m.co2Avoid.toFixed(1) + " t", `of ${m.co2Base.toFixed(0)} t if all stay on fuel`],
     ["NOx avoided", m.noxAvoid.toFixed(0) + " kg", "local air pollutant"],

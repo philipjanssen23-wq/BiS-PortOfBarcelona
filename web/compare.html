@@ -218,7 +218,7 @@ async function loadYear(y){
 }
 
 /* ---------- run every day twice ---------- */
-const KEYS = ["arrivals", "arrConn", "connected", "mwh", "co2", "nox", "so2", "pm", "costShore", "costFuel", "costEts"];
+const KEYS = ["arrivals", "arrConn", "connected", "mwh", "co2", "nox", "so2", "pm", "costShore", "costFuel", "costEts", "fuelT"];
 const blank = () => Object.fromEntries(KEYS.map(k => [k, 0]).concat([["peak", 0], ["gridDays", 0]]));
 async function runYear(y, last, id){
   const months = Array.from({length: 12}, () => ({ wo: blank(), wi: blank(), days: 0, need: 0, co2Base: 0 }));
@@ -239,7 +239,7 @@ async function runYear(y, last, id){
       for (const [side, r] of [["wo", W.m], ["wi", B.m]]) {
         const t = mo[side];
         t.connected += r.connected; t.mwh += r.mwh; t.co2 += r.co2Avoid;
-        t.nox += r.noxAvoid; t.so2 += r.so2Avoid; t.pm += r.pmAvoid; t.costShore += r.costShore; t.costFuel += r.costFuel; t.costEts += r.costEts;
+        t.nox += r.noxAvoid; t.so2 += r.so2Avoid; t.pm += r.pmAvoid; t.costShore += r.costShore; t.costFuel += r.costFuel; t.costEts += r.costEts; t.fuelT += r.fuelT;
         t.peak = Math.max(t.peak, r.peak); if (r.gridHit) t.gridDays++;
       }
       trW.add(W.m, +d.slice(5, 7) - 1); trB.add(B.m, +d.slice(5, 7) - 1);
@@ -311,7 +311,7 @@ async function render(){
     ["NOx avoided", "local air pollution", n1(wo.nox / 1000) + " t", n1(wi.nox / 1000) + " t", signed((wi.nox - wo.nox) / 1000, n1) + " t", change(wo.nox, wi.nox)],
     ["SO₂ avoided", "", n0(wo.so2) + " kg", n0(wi.so2) + " kg", signed(wi.so2 - wo.so2, n0) + " kg", change(wo.so2, wi.so2)],
     ["Particles avoided", "PM, estimate", n0(wo.pm) + " kg", n0(wi.pm) + " kg", signed(wi.pm - wo.pm, n0) + " kg", change(wo.pm, wi.pm)],
-    ["Fuel not burned", "marine gasoil", n0(wo.mwh * 0.215) + " t", n0(wi.mwh * 0.215) + " t", signed((wi.mwh - wo.mwh) * 0.215, n0) + " t", change(wo.mwh, wi.mwh)],
+    ["Fuel not burned", "marine gasoil and LNG", n0(wo.fuelT) + " t", n0(wi.fuelT) + " t", signed(wi.fuelT - wo.fuelT, n0) + " t", change(wo.fuelT, wi.fuelT)],
     ["Fuel cost avoided", "for ship operators", eur(wo.costFuel), eur(wi.costFuel), signed(wi.costFuel - wo.costFuel, eur), change(wo.costFuel, wi.costFuel)],
     ["Electricity bought", `spot price plus €${S.adderEur} per MWh`, eur(wo.costShore), eur(wi.costShore), signed(wi.costShore - wo.costShore, eur), change(wo.costShore, wi.costShore)],
     [net(wi) >= 0 ? "Net saving for ship operators" : "Net cost for ship operators", "fuel and EU ETS avoided minus electricity", eur(net(wo)), eur(net(wi)), signed(net(wi) - net(wo), eur), change(net(wo), net(wi))],

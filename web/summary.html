@@ -262,7 +262,7 @@ async function render(){
   const net = T.costFuel + T.costEts - T.costShore;
   $("k1").innerHTML = [
     kpi("Cruise calls", n0(T.arrivals), `on ${n0(T.cruiseDays)} ${T.cruiseDays === 1 ? "day" : "days"} with cruise ships`, {accent: true}),
-    kpi("Calls on shore power", Math.round(pct) + "%", `${n0(T.eligConn)} of ${n0(T.elig)} calls of 2 h or more · <span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`, {meter: pct}),
+    kpi("Calls on shore power", Math.round(pct) + "%", `${n0(T.eligConn)} of ${n0(T.elig)} calls of 2 h or more, <span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`, {meter: pct}),
     kpi("Energy from shore power", n0(T.mwh) + " MWh", `${Math.round(share)}% of ${n0(T.need)} MWh needed at berth`, {meter: share}),
     kpi("Fuel not burned", n0(fuelT) + " t", "marine gasoil and LNG"),
   ].join("");
