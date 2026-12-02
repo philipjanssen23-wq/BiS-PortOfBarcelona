@@ -162,7 +162,7 @@
 
   <section class="panel scenario">
     <div class="ph"><h2>Scenario: what we assume for the simulated year</h2><span class="sub">The day you pick at the top provides the real ship traffic and weather.</span>
-      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 2 contracted points (G, H), own terminal, 78 MW, 65% of ships without public info equipped"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
+      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 2 contracted points (G, H), own terminal, 45 MW, 65% of ships without public info equipped"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
     <div class="scn">
       <div class="scn-year">
         <span class="k">Year</span>
@@ -175,7 +175,7 @@
         <div class="ctl wide">
           <label>Terminals with a connection point <b id="ptsV"></b></label>
           <div class="chips" id="pts"></div>
-          <div class="hint">Moll Adossat from 2028: D, E, G, H and the new C. Ships that used A, B, old C or the Moll de Barcelona terminals are moved to a terminal with a free point.</div>
+          <div class="hint">Moll Adossat from 2028: C, D, E, G, H. Ships berth by cruise line: MSC at H, Royal Caribbean Group at G, Carnival group at D or E, all others at the public terminal C (or D, E if they used them in 2025).</div>
         </div>
         <div class="ctl">
           <label>Points can serve</label>
@@ -359,7 +359,7 @@ function render(){
     else st = `<span class="tag t-no" title="${esc(c.readySrc)}">Not equipped</span>`;
     return `<tr class="row ${selected === c.id ? "sel" : ""}" data-id="${c.id}">
       <td><div class="ship clip" title="${esc(c.ship)}">${esc(title(c.ship))}</div><div class="muted clip" title="${esc(c.operator || c.agent || "")}">${opsBadge(c)}${c.fuel === "LNG" ? "LNG, " : ""}${c.length_m ? Math.round(c.length_m) + " m, " : ""}${esc(title(c.from_port_name) || "?")} to ${esc(title(c.to_port_name) || "?")}</div></td>
-      <td>${esc(c.term)}${c.moved ? `<div class="muted" title="This terminal no longer exists in ${S.year}">moved</div>` : ""}</td>
+      <td>${esc(c.term)}${c.moved ? `<div class="muted" title="From ${S.year}: ${esc(M.GROUP_LABEL[c.group])}">to ${esc(c.home.join(" or "))}</div>` : ""}</td>
       <td>${tLocal(c.eta)}${otherDay(c.eta)}</td><td>${tLocal(c.etd)}${otherDay(c.etd)}</td>
       <td class="num">${c.stay.toFixed(1)} h</td>
       <td class="num">${c.avgT.toFixed(0)} °C</td>
@@ -486,7 +486,7 @@ function notes(gridCo2){
   if (data.gridCo2 == null) miss.push(`grid CO₂ (${A.gridCo2Fallback} t per MWh assumed)`);
   if (!data.pricesKnown) miss.push("electricity prices (70 EUR per MWh assumed)");
   $("notes").innerHTML = `<b>Data.</b> Cruise calls from Port of Barcelona open data. Hourly temperature from Open-Meteo. Grid CO₂ intensity for this day: ${gridCo2.toFixed(3)} t per MWh, and hourly spot prices, from Red Eléctrica.${miss.length ? " Missing for this day: " + miss.join(", ") + "." : ""}<br>
-  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board on marine gasoil: ${A.fuel.MGO.co2} t CO₂ and ${A.fuel.MGO.nox} kg NOx per MWh; LNG ships: ${A.fuel.LNG.co2} t CO₂e (including methane slip) and ${A.fuel.LNG.nox} kg NOx per MWh. Fuel cost €${S.fuelEur} per MWh (LNG 30% less), EU ETS €${A.etsEur} per t CO₂. Each connection point supplies up to ${A.plugMw} MW. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: researched per ship from cruise line statements (badge next to the ship name), the scenario share only for ships without public information. In ${S.year}, ships at terminals that no longer exist are moved to a terminal with a free point. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
+  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board on marine gasoil: ${A.fuel.MGO.co2} t CO₂ and ${A.fuel.MGO.nox} kg NOx per MWh; LNG ships: ${A.fuel.LNG.co2} t CO₂e (including methane slip) and ${A.fuel.LNG.nox} kg NOx per MWh. Fuel cost €${S.fuelEur} per MWh (LNG 30% less), EU ETS €${A.etsEur} per t CO₂. Each connection point supplies up to ${A.plugMw} MW. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: researched per ship from cruise line statements (badge next to the ship name), the scenario share only for ships without public information. From ${S.year}, ships berth by cruise line: MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C (with "serves any terminal" a point can serve any ship). Grid capacity for the cruise terminals: ${S.cap} MW of the port's 78 MW. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
 }
 
 /* ---------- controls ---------- */

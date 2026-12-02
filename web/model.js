@@ -21,7 +21,7 @@
     so2Fuel: FUEL.MGO.so2, // kg SO2 per MWh (gasoil with 0.1% sulphur: 2 x 0.001 x 0.215 t per MWh)
     pmFuel: FUEL.MGO.pm,   // kg particulate matter per MWh (assumption, to verify)
     etsEur: 80,            // EUR per t CO2e, EU ETS; emissions at berth in EU ports are fully covered from 2026
-    plugMw: 16,            // most one connection point can supply (Terminal H is designed for 16 MVA)
+    plugMw: 13,            // MW one connection point can supply: Terminal H is designed for 16 MVA, about 13 MW at a power factor of 0.8
     gridCo2Fallback: 0.10, // t CO2 per MWh if the day's grid value is missing
     priceFallback: 70,     // EUR per MWh if the day's price is missing
     minStay: 2,            // hours; FuelEU and AFIR exempt shorter stays
@@ -49,17 +49,36 @@
 
   /* ---------- scenarios ---------- */
   const FUTURE_TERMINALS = ["C", "D", "E", "G", "H"];               // Moll Adossat after the reorganisation
+  // Which terminal a ship uses from 2028, by cruise line (2025 data: H is used by MSC, D and E by Carnival group lines):
+  //   MSC and Explora: H (MSC terminal). Royal Caribbean, Celebrity, Silversea: G (Royal Caribbean terminal).
+  //   Carnival group (Costa, AIDA, P&O, Princess, Cunard, Holland America, Seabourn, Carnival): D or E.
+  //   All other lines: their 2025 terminal if it is C, D or E, otherwise the new public terminal C.
+  function lineGroup(ship, line) {
+    const l = String(line || ""), n = String(ship || "").toUpperCase();
+    if (/MSC|Explora/i.test(l) || /^MSC |^EXPLORA/.test(n)) return "MSC";
+    if (/Royal Caribbean|Celebrity|Silversea/i.test(l) || /OF THE SEAS$|^CELEBRITY |^SILVER /.test(n)) return "RCG";
+    if (/Costa|AIDA|Princess|Cunard|Holland|Seabourn|Carnival|P&O/i.test(l)
+      || /^COSTA |^AIDA|PRINCESS$|^QUEEN (MARY|VICTORIA|ELIZABETH|ANNE)|^SEABOURN|^CARNIVAL |^MARDI GRAS|^(ARVIA|IONA|AZURA|ARCADIA|AURORA|BRITANNIA|VENTURA)$|^(OOSTERDAM|ZUIDERDAM|VOLENDAM|NIEUW STATENDAM|ROTTERDAM|EURODAM|NIEUW AMSTERDAM|KONINGSDAM)$/.test(n)) return "Carnival";
+    return "other";
+  }
+  const GROUP_LABEL = { MSC: "MSC terminal", RCG: "Royal Caribbean terminal", Carnival: "Carnival terminals", other: "public terminal" };
+  function homeTerminals(group, hist) {
+    if (group === "MSC") return ["H"];
+    if (group === "RCG") return ["G"];
+    if (group === "Carnival") return hist === "D" || hist === "E" ? [hist] : ["D", "E"];
+    return ["C", "D", "E"].includes(hist) ? [hist] : ["C"];
+  }
   const YEARS = {
-    2028: { points: ["G", "H"], cap: 78, share: 65,
-      note: "The two connection points with a signed contract: H (MSC, in service 2027) and G (Royal Caribbean). Ships without public information: 65% assumed fitted (CLIA: 61% of member ships today, 86% by 2028)." },
-    2030: { points: ["C", "D", "E", "G", "H"], cap: 78, share: 100,
-      note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped." },
+    2028: { points: ["G", "H"], cap: 45, share: 65,
+      note: "The two connection points with a signed contract: H (MSC, in service 2027) and G (Royal Caribbean). Ships without public information: 65% assumed fitted (CLIA: 61% of member ships today, 86% by 2028). Grid: 45 MW of the port's 78 MW assumed for the cruise terminals." },
+    2030: { points: ["C", "D", "E", "G", "H"], cap: 45, share: 100,
+      note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped. Grid: 45 MW of the port's 78 MW assumed for the cruise terminals." },
   };
   // most likely settings: what the reset button restores
-  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 78, share: 65, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
+  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 45, share: 65, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
   const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share });
 
-  const KEY = "portbcn.scenario.v3";   // v3: two contracted points in 2028, 78 MW grid, 16 MW per point
+  const KEY = "portbcn.scenario.v4";   // v4: 45 MW for cruise, 13 MW per point, terminals by cruise line
   function loadSettings() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && YEARS[s.year]) return { ...DEFAULTS, ...s }; } catch (e) { /* storage off */ }
     return { ...DEFAULTS, points: [...DEFAULTS.points] };
@@ -114,9 +133,10 @@
       const kw = kwAt(avgT), kwMax = kwAt(hrs.length ? Math.max(...hrs) : 20);
       const fuel = fuelOf(c.ship), f = FUEL[fuel];
       const term = (c.terminal || "?").toUpperCase();
+      const group = lineGroup(c.ship, line), home = homeTerminals(group, term);
       return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, readySrc, opsStatus: st, opsNote: note, opsSource: r.ops_source || null,
         line, mrvBerth: r.mrv_co2_berth ?? null, mrvYear: r.mrv_year ?? null, avgT, kw, kwMax, kwAt, tAt, term, fuel, f,
-        moved: !FUTURE_TERMINALS.includes(term), arrivesToday: a0 >= 0 && a0 < 24, carried: a0 < 0,
+        group, home, moved: !home.includes(term), arrivesToday: a0 >= 0 && a0 < 24, carried: a0 < 0,
         co2h: kw / 1000 * f.co2, noxh: kw / 1000 * f.nox };
     });
   }
@@ -147,8 +167,8 @@
       const vs = Math.max(0, s), ve = Math.min(24, e);
       if (ve <= vs) { c.reason = "Connected outside this day"; continue; }
       const free = l => l.use.every(u => e <= u.s || s >= u.e);
-      const cand = (S.layout === "shared" || c.moved) ? lanes : lanes.filter(l => l.term === c.term);
-      if (!cand.length) { c.reason = `No point at terminal ${c.term}`; continue; }
+      const cand = S.layout === "shared" ? lanes : lanes.filter(l => c.home.includes(l.term));
+      if (!cand.length) { c.reason = `No point at terminal ${c.home.join(" or ")}`; continue; }
       const lane = cand.find(free);
       if (!lane) { c.reason = cand.length > 1 ? "All points busy" : "Point busy with another ship"; continue; }
       const si = Math.floor(vs * 4), ei = Math.ceil(ve * 4);
@@ -227,8 +247,8 @@
       const vs = Math.max(0, s), ve = Math.min(24, e);
       if (ve <= vs) { c.reason = "Connected outside this day"; continue; }
       const allowed = [];
-      lanesT.forEach((t, i) => { if (S.layout === "shared" || c.moved || t === c.term) allowed.push(i); });
-      if (!allowed.length) { c.reason = `No point at terminal ${c.term}`; continue; }
+      lanesT.forEach((t, i) => { if (S.layout === "shared" || c.home.includes(t)) allowed.push(i); });
+      if (!allowed.length) { c.reason = `No point at terminal ${c.home.join(" or ")}`; continue; }
       const si = Math.floor(vs * 4), ei = Math.ceil(ve * 4), slots = [];
       let w = 0;
       for (let k = si; k < ei; k++) { const mw = c.kwAt(c.tAt(k / 4)) / 1000; slots.push(mw); w += mw * 0.25; }
@@ -313,6 +333,6 @@
     };
   }
 
-  window.PBModel = { optimizeDay, A, FUEL, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
+  window.PBModel = { optimizeDay, lineGroup, homeTerminals, GROUP_LABEL, A, FUEL, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
     gtFromLength, hash, localMidnight, dayLabel, addDays, dayInputs, prepare, allocate, metrics, simulateDay, callTracker, fuelOf, opsOf, tz };
 })();
