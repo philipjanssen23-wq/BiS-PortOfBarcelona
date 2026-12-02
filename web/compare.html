@@ -96,10 +96,36 @@
   .pctile .s{font-size:12px;color:var(--ink2);margin-top:2px}
   .pctile.main{background:linear-gradient(180deg,#0f4a72,#0b3a5b);border-color:#0b3a5b;color:#fff}
   .pctile.main .l,.pctile.main .s{color:rgba(255,255,255,.78)}
-  .defs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:12px 14px;font-size:12.5px;line-height:1.5;color:var(--ink2)}
+  .defs{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 14px;font-size:12.5px;line-height:1.5;color:var(--ink2)}
   .defs div{border-left:3px solid var(--line);padding:2px 0 2px 10px}
   .defs b{color:var(--ink)}
   .defs .wo{border-color:#c9a27a}.defs .wi{border-color:#1d6fa5}
+  .hero{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr);gap:18px;align-items:center;padding:20px 22px;border-radius:14px;background:linear-gradient(135deg,#0b3a5b,#0f5583);color:#fff;box-shadow:0 8px 24px -12px rgba(11,58,91,.6);overflow:hidden}
+  .hero .eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9fd0f2}
+  .hero h2{margin:6px 0 6px;font-size:21px;line-height:1.25;letter-spacing:-.015em;font-weight:700}
+  .hero p{margin:0;font-size:13px;color:rgba(255,255,255,.8);line-height:1.5}
+  .hero-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .hero .pctile{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:12px 14px;color:#fff}
+  .hero .pctile .l{color:#9fd0f2}.hero .pctile .s{color:rgba(255,255,255,.75)}
+  .hero .pctile.main{background:#fff;border-color:#fff;color:var(--navy)}
+  .hero .pctile.main .l{color:var(--ink3)}.hero .pctile.main .s{color:var(--ink2)}
+  .hero .prog{position:absolute;left:0;right:0;bottom:0;margin:0;background:rgba(255,255,255,.15);border-radius:0}
+  .hero .prog i{background:#9fd0f2}
+  .defs .tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;padding:2px 8px;border-radius:999px}
+  .defs .wo .tag{background:var(--fuel-l);color:#8a6a4a}.defs .wi .tag{background:var(--blue-l);color:var(--blue)}
+  .defs .wo,.defs .wi{border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:10px 12px;background:#fbfcfd}
+  .defs .wo{border-left-color:#c9a27a}.defs .wi{border-left-color:#1d6fa5}
+  .scenrow,.quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-top:1px solid var(--line2)}
+  .scenrow .scen{padding:0}
+  .slab{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);min-width:62px}
+  table.cmp tr.extra{display:none}
+  table.cmp.all tr.extra{display:table-row}
+  table.cmp tr.key td.lab{font-weight:650}
+  details.fold>summary{list-style:none;cursor:pointer}
+  details.fold>summary::-webkit-details-marker{display:none}
+  details.fold .chev{margin-left:auto;width:9px;height:9px;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);transition:transform 200ms var(--ease-out)}
+  details.fold[open] .chev{transform:rotate(225deg)}
+  @media (max-width:1100px){.hero{grid-template-columns:1fr}.hero-tiles{grid-template-columns:1fr}}
   .prog{height:3px;background:#e3eef6;border-radius:2px;overflow:hidden;margin:0 14px}
   .prog i{display:block;height:100%;width:0;background:var(--blue);transition:width 120ms linear}
   @media (max-width:1100px){.pct{grid-template-columns:1fr 1fr}.defs{grid-template-columns:1fr}}
@@ -131,36 +157,37 @@
 </div>
 
 <main>
-  <section class="panel">
-    <div class="ph"><h2>Scenario used for this comparison</h2><span class="sub">Same settings as the simulator. The priority rule is not used here: each side gets its own allocation.</span>
-      <div class="tools"><button class="btn" id="reset" title="Back to the most likely settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button>
-      <a class="btn" href="/simulator">Change in simulator</a></div></div>
-    <div class="scen" id="scen"></div>
-    <div class="quick">
-      <span>Grid for cruise</span><div class="seg" id="qcap"><button data-v="48">48 MW, base</button><button data-v="36">36 MW, tight</button></div>
-      <span>Connect and disconnect</span><div class="seg" id="qconn"><button data-v="60">60 min, today</button><button data-v="40">40 min, booked slots</button></div>
+  <section class="hero" id="hero">
+    <div class="hero-text">
+      <div class="eyebrow">What the tool adds</div>
+      <h2 id="headline">Calculating</h2>
+      <p id="subline"></p>
     </div>
-    <div class="defs">
-      <div class="wo"><b>Without the tool: worst possible allocation.</b> Nobody plans who gets which point. A ship that finds a free point plugs in, so no point stays idle while an equipped ship waits, but on every day the order works out as badly as it can: the ships that save the least get the points.</div>
-      <div class="wi"><b>With the tool: best possible allocation.</b> The tool knows the day's arrivals, stays, power needs and the grid limit, tries every possible combination of ships and points, and picks the one that puts the most energy on shore power.</div>
-      <div class="co cocol"><b>With the tool, berths coordinated.</b> Same as with the tool, and the port also coordinates berths: any ship may use a free point at the public terminals C, D and E. G (Royal Caribbean) and H (MSC) stay private to their lines.</div>
-    </div>
+    <div class="hero-tiles" id="pct"></div>
     <div class="prog"><i id="prog"></i></div>
   </section>
 
   <section class="panel">
-    <div class="ph"><h2>Side by side</h2><span class="sub" id="cmpsub"></span></div>
-    <div class="tbl-wrap"><table class="cmp">
-      <thead><tr><th>Result</th><th class="wo"><span class="colhead"><i class="dot" style="background:#c9a27a"></i>Without the tool</span></th><th class="wi"><span class="colhead"><i class="dot" style="background:#1d6fa5"></i>With the tool</span></th><th>Difference</th><th>Change</th><th class="co cocol"><span class="colhead"><i class="dot" style="background:#2f7d4f"></i>With the tool, berths coordinated</span></th><th class="cocol">Change</th></tr></thead>
-      <tbody id="cmp"></tbody>
-    </table></div>
+    <div class="ph"><h2>The two sides we compare</h2><span class="sub">Same ships, weather, prices and plugs on both sides</span>
+      <div class="tools"><button class="btn" id="reset" title="Back to the most likely settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button>
+      <a class="btn" href="/simulator">Change in simulator</a></div></div>
+    <div class="defs">
+      <div class="wo"><div class="tag">Without the tool</div><b>Today's way of working.</b> Each ship only uses the plug at its own terminal, connecting takes 60 min, and nobody plans who gets a plug: a ship that finds a free plug takes it. We count the worst order this can produce on each day.</div>
+      <div class="wi"><div class="tag">With the tool</div><b>The port plans plugs and berths every day.</b> The tool knows arrivals, stays, power needs and the grid limit, may send a ship to a free plug at the public terminals C, D and E (G and H stay private), books plug slots so connecting takes <span id="connTxt">40</span> min, and picks the plan with the most energy on shore power.</div>
+    </div>
+    <div class="scenrow"><span class="slab">Scenario</span><div class="scen" id="scen"></div></div>
+    <div class="quick">
+      <span class="slab">Try</span>
+      <span>Grid for cruise</span><div class="seg" id="qcap"><button data-v="48">48 MW, base</button><button data-v="36">36 MW, tight</button></div>
+      <span>Connecting with the tool</span><div class="seg" id="qconn"><button data-v="40">40 min, booked slots</button><button data-v="60">60 min, as today</button></div>
+    </div>
   </section>
 
   <div class="two">
     <section class="panel">
-      <div class="ph"><h2>CO₂ avoided per month</h2><span class="sub">tonnes, without and with the tool</span></div>
+      <div class="ph"><h2>CO₂ avoided per month</h2><span class="sub">tonnes</span></div>
       <div class="chart"><svg id="chart"></svg></div>
-      <div class="legend"><span><i style="background:#c9a27a"></i>Without the tool (worst allocation)</span><span><i style="background:#1d6fa5"></i>With the tool (best allocation)</span><span class="cocol"><i style="background:#2f7d4f"></i>With the tool, berths coordinated</span></div>
+      <div class="legend"><span><i style="background:#c9a27a"></i>Without the tool</span><span><i style="background:#1d6fa5"></i>With the tool</span></div>
     </section>
     <section class="panel">
       <div class="ph"><h2>Where the tool makes the difference</h2></div>
@@ -169,18 +196,22 @@
   </div>
 
   <section class="panel">
-    <div class="ph"><h2>Month by month</h2><span class="sub" id="tsub"></span></div>
+    <div class="ph"><h2>Side by side</h2><span class="sub" id="cmpsub"></span>
+      <div class="tools"><button class="btn" id="more" aria-expanded="false">Show all numbers</button></div></div>
     <div class="tbl-wrap"><table class="cmp">
-      <thead><tr class="grp"><th></th><th></th><th colspan="2">Calls on shore power</th><th colspan="3" id="co2grp">CO₂ avoided, t</th><th colspan="2">Fuel cost avoided, €</th></tr>
-        <tr><th>Month</th><th>Cruise calls</th><th class="wo">Without</th><th class="wi">With</th><th class="wo">Without</th><th class="wi">With</th><th>Extra</th><th class="co cocol">Coordinated</th><th class="wo">Without</th><th class="wi">With</th></tr></thead>
-      <tbody id="tbody"></tbody>
+      <thead><tr><th>Result</th><th class="wo"><span class="colhead"><i class="dot" style="background:#c9a27a"></i>Without the tool</span></th><th class="wi"><span class="colhead"><i class="dot" style="background:#1d6fa5"></i>With the tool</span></th><th>Difference</th><th>Change</th></tr></thead>
+      <tbody id="cmp"></tbody>
     </table></div>
   </section>
 
-  <section class="panel">
-    <div class="ph"><h2>Summary: what the tool adds, in %</h2><span class="sub" id="pctsub"></span></div>
-    <div class="pct" id="pct"></div>
-  </section>
+  <details class="panel fold">
+    <summary class="ph"><h2>Month by month</h2><span class="sub" id="tsub"></span><span class="chev" aria-hidden="true"></span></summary>
+    <div class="tbl-wrap"><table class="cmp">
+      <thead><tr class="grp"><th></th><th></th><th colspan="2">Calls on shore power</th><th colspan="3">CO₂ avoided, t</th><th colspan="2">Fuel cost avoided, €</th></tr>
+        <tr><th>Month</th><th>Cruise calls</th><th class="wo">Without</th><th class="wi">With</th><th class="wo">Without</th><th class="wi">With</th><th>Extra</th><th class="wo">Without</th><th class="wi">With</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+  </details>
 </main>
 
 <div class="notes" id="notes"></div>
@@ -230,8 +261,9 @@ async function loadYear(y){
 const KEYS = ["arrivals", "arrConn", "connected", "mwh", "co2", "nox", "so2", "pm", "costShore", "costFuel", "costEts", "fuelT"];
 const blank = () => Object.fromEntries(KEYS.map(k => [k, 0]).concat([["peak", 0], ["gridDays", 0]]));
 async function runYear(y, last, id){
-  const showCo = S.layout === "fixed" && S.points.some(t => M.PUBLIC_TERMINALS.includes(t)), SIDES = showCo ? ["wo", "wi", "co"] : ["wo", "wi"];
+  const showCo = false, SIDES = showCo ? ["wo", "wi", "co"] : ["wo", "wi"];
   const Sco = { ...S, layout: "coord" };
+  const Swo = { ...S, layout: "fixed", conn: Math.max(60, S.conn) };   // without the tool: own terminal only, connecting as today
   const months = Array.from({length: 12}, () => ({ wo: blank(), wi: blank(), co: blank(), days: 0, need: 0, co2Base: 0 }));
   // decision per call on the day its connection starts; ships staying overnight keep it (separately for each side)
   const fz = { wo: new Map(), wi: new Map(), co: new Map() };
@@ -247,7 +279,7 @@ async function runYear(y, last, id){
     mo.days++;
     if (calls.length) {
       const D = { day: d, start, calls, ref: cache.ref, ...M.dayInputs(cache.inputs[d]) };
-      const W = M.optimizeDay(D, S, "worst", fz.wo), B = M.optimizeDay(D, S, "best", fz.wi), C = showCo ? M.optimizeDay(D, Sco, "best", fz.co) : null;
+      const W = M.optimizeDay(D, Swo, "worst", fz.wo), B = M.optimizeDay(D, S, "best", fz.wi), C = showCo ? M.optimizeDay(D, Sco, "best", fz.co) : null;
       fz.wo = keep(W); fz.wi = keep(B); if (C) fz.co = keep(C);
       if (!B.exact) inexact++;
       mo.need += B.m.mwhNeed; mo.co2Base += B.m.co2Base;
@@ -290,6 +322,7 @@ function scenarioPills(){
   $("reset").disabled = M.isDefault(S);
   [...$("qcap").children].forEach(b => b.classList.toggle("on", +b.dataset.v === S.cap));
   [...$("qconn").children].forEach(b => b.classList.toggle("on", +b.dataset.v === S.conn));
+  $("connTxt").textContent = S.conn;
 }
 const pctCh = (wo, wi) => wo > 0 ? (wi - wo) / wo * 100 : (wi > 0 ? Infinity : 0);
 function change(wo, wi, lowerIsBetter){
@@ -334,20 +367,20 @@ async function render(){
     ["Fuel not burned", "marine gasoil and LNG", x => x.fuelT, n0, " t", false],
     ["Fuel cost avoided", "for ship operators", x => x.costFuel, eur, "", false],
     ["Electricity bought", `spot price plus €${S.adderEur} per MWh`, x => x.costShore, eur, "", false],
-    [net(wi) >= 0 ? "Net saving for ship operators" : "Net cost for ship operators", "fuel and EU ETS avoided minus electricity", net, eur, "", false],
+    [net(wi) >= 0 ? "Net saving for ship operators" : "Net cost for ship operators", "fuel and EU ETS avoided minus electricity", net, eur, "", false, null, true],
     ["Peak grid load", `limit ${S.cap} MW`, x => x.peak, n1, " MW", true],
     ["Days at the grid limit", "", x => x.gridDays, n0, "", true],
   ];
   const pctOf = { wo: pctWo, wi: pctWi, co: pctCo };
-  $("cmp").innerHTML = spec.map(([l, sub, get, f, u, low, cell]) => {
+  const KEY_ROWS = new Set(["Cruise calls on shore power", "Energy from shore power", "CO₂ avoided", "NOx avoided", "Fuel not burned"]);
+  $("cmp").innerHTML = spec.map(([l, sub, get, f, u, low, cell, key]) => {
     const show = (x, k) => cell ? cell(x, pctOf[k]) : f(get(x)) + u;
     const a = get(wo), b = get(wi);
-    let h = `<tr><td class="lab">${l}${sub ? `<span>${sub}</span>` : ""}</td><td class="wo">${show(wo, "wo")}</td><td class="wi">${show(wi, "wi")}</td><td class="df">${signed(b - a, f)}${u}</td><td>${change(a, b, low)}</td>`;
+    let h = `<tr class="${KEY_ROWS.has(l) || key ? "key" : "extra"}"><td class="lab">${l}${sub ? `<span>${sub}</span>` : ""}</td><td class="wo">${show(wo, "wo")}</td><td class="wi">${show(wi, "wi")}</td><td class="df">${signed(b - a, f)}${u}</td><td>${change(a, b, low)}</td>`;
     if (co) { const c = get(co); h += `<td class="co">${show(co, "co")}</td><td>${change(a, c, low)}</td>`; }
     return h + "</tr>";
   }).join("");
   document.querySelectorAll(".cocol").forEach(e => { e.style.display = co ? "" : "none"; });
-  $("co2grp").colSpan = co ? 4 : 3;
 
   drawChart(months, showCo);
 
@@ -370,22 +403,15 @@ async function render(){
 
   const pc = (a, b) => { const p = pctCh(a, b); return isFinite(p) ? (p >= 0 ? "+" : "−") + n1(Math.abs(p)) + "%" : "new"; };
   const tile = (l, v, s, main) => `<div class="pctile${main ? " main" : ""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-  $("pctsub").textContent = `with the tool compared with without, ${y} up to ${endLabel}`;
+  $("headline").textContent = `With the tool, ${n0(wi.co2 - wo.co2)} t more CO₂ is avoided in ${y}`;
+  $("subline").innerHTML = `${Math.round(pctWi)}% of cruise calls on shore power instead of ${Math.round(pctWo)}%, real ${y} traffic under the ${S.year} set-up (${S.points.length} plugs: ${[...S.points].sort().join(", ")}).`;
   $("pct").innerHTML = [
-    tile("CO₂ avoided", pc(wo.co2, wi.co2), `${n0(wi.co2 - wo.co2)} t more, ${n0(wi.co2)} t instead of ${n0(wo.co2)} t`, true),
-    tile("NOx avoided", pc(wo.nox, wi.nox), `${n1((wi.nox - wo.nox) / 1000)} t more of the pollutant that harms air in the city`),
-    tile("Energy on shore power", pc(wo.mwh, wi.mwh), `${n0(wi.mwh - wo.mwh)} MWh more, ${Math.round(wi.mwh / Math.max(1, T.need) * 100)}% instead of ${Math.round(wo.mwh / Math.max(1, T.need) * 100)}% of what ships need`),
-    tile("Cruise calls on shore power", signed(pctWi - pctWo, n1) + " points", `${Math.round(pctWi)}% instead of ${Math.round(pctWo)}% of calls (${pc(wo.arrConn, wi.arrConn)})`),
-    tile("Fuel cost avoided", pc(wo.costFuel, wi.costFuel), `${eur(wi.costFuel - wo.costFuel)} more fuel left unburned`),
-    tile("Net saving for ship operators", pc(net(wo), net(wi)), `${eur(net(wi) - net(wo))} more, after paying for the electricity`),
-    ...(co ? [
-      tile("CO₂ avoided, berths coordinated", pc(wo.co2, co.co2), `${n0(co.co2 - wo.co2)} t more than without the tool, ${n0(co.co2)} t in total`, true),
-      tile("Calls on shore power, berths coordinated", signed(pctCo - pctWo, n1) + " points", `${Math.round(pctCo)}% instead of ${Math.round(pctWo)}% of calls`),
-      tile("NOx avoided, berths coordinated", pc(wo.nox, co.nox), `${n1((co.nox - wo.nox) / 1000)} t more than without the tool`),
-    ] : []),
+    tile("CO₂ avoided", pc(wo.co2, wi.co2), `${n0(wi.co2)} t instead of ${n0(wo.co2)} t`, true),
+    tile("Cruise calls on shore power", `${Math.round(pctWi)}%`, `instead of ${Math.round(pctWo)}% without the tool`),
+    tile("NOx avoided", pc(wo.nox, wi.nox), `${n1(wi.nox / 1000)} t instead of ${n1(wo.nox / 1000)} t, the pollutant that harms air in the city`),
   ].join("");
 
-  $("notes").innerHTML = `<b>How this is computed.</b> Each day from 1 January is simulated ${showCo ? "three times" : "twice"} with the same ships, weather, prices and scenario. All sides respect the same rules: one ship per point at a time, connection time of ${S.conn} min at each end, the ${S.cap} MW grid limit, ${S.plugIn}% of calls by equipped ships actually plugging in (the same calls on every side) and, with own terminal, a point only serves the ships of its terminal, assigned by cruise line (MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C). A ship staying overnight keeps the decision taken on the day it was connected, so no ship is unplugged at midnight.${showCo ? " The coordinated column also lets any ship use a free point at the public terminals C, D and E (G and H stay private)." : ""} The tool side tries every combination of equipped ships and points and keeps the one with the most energy on shore power${R.inexact ? `; on ${R.inexact} very busy days with more than 15 candidate ships it uses a fast rule instead (largest saving first)` : ""}. The side without the tool takes the worst combination in which no point stays idle while an equipped ship could use it. Both are the extremes; a port without planning would land somewhere in between. Same assumptions as the simulator.`;
+  $("notes").innerHTML = `<b>How this is computed.</b> Each day of ${y} is simulated twice with the same ships, weather, prices, plugs and the same ${S.plugIn}% of equipped calls that actually plug in. Without the tool: each ship may only use the plug at its own terminal (MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C), connecting takes ${Math.max(60, S.conn)} min at each end, and we take the worst order in which no plug stays idle while an equipped ship could use it. With the tool: ${S.layout === "coord" ? "ships may also use a free plug at the public terminals C, D and E, " : S.layout === "shared" ? "any plug may serve any ship, " : ""}connecting takes ${S.conn} min, and the tool tries every combination of ships and plugs and keeps the one with the most energy on shore power${R.inexact ? ` (on ${R.inexact} very busy days a fast rule instead)` : ""}. Both respect one ship per plug, the ${S.cap} MW grid limit, and ships staying overnight keep their plug. A port without planning would land somewhere between the two.`;
 }
 
 function drawChart(months, showCo){
@@ -418,9 +444,10 @@ function drawChart(months, showCo){
 const lastFor = y => { const today = new Date().toISOString().slice(0, 10); return `${y}-12-31` < today ? `${y}-12-31` : M.addDays(today, -1); };
 $("preset").onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$("preset").children].forEach(x => x.classList.toggle("on", x === b)); endDay = lastFor(+b.dataset.p); $("end").value = endDay; render(); };
 $("end").onchange = e => { if (!e.target.value) return; [...$("preset").children].forEach(x => x.classList.remove("on")); endDay = e.target.value; render(); };
-$("reset").onclick = () => { S = M.forYear(M.DEFAULTS.year); M.saveSettings(S); render(); };
+$("reset").onclick = () => { S = M.forYear(S.year); M.saveSettings(S); render(); };
 const quick = (id, key) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; S[key] = +b.dataset.v; M.saveSettings(S); render(); };
 quick("qcap", "cap"); quick("qconn", "conn");
+$("more").onclick = () => { const t = document.querySelector("table.cmp"), on = !t.classList.contains("all"); t.classList.toggle("all", on); $("more").textContent = on ? "Show key numbers only" : "Show all numbers"; $("more").setAttribute("aria-expanded", on); };
 window.addEventListener("storage", () => { S = M.loadSettings(); render(); });
 let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 250); });
 

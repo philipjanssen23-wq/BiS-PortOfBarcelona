@@ -70,25 +70,27 @@
     return ["C", "D", "E"].includes(hist) ? [hist] : ["C"];
   }
   const YEARS = {
-    2028: { points: ["G", "H"], cap: 48, share: 65,
-      note: "The two connection points with a signed contract: H (MSC, in service 2027) and G (Royal Caribbean). Ships without public information: 65% assumed fitted (CLIA: 61% of member ships today, 86% by 2028). Grid: 48 MW of the port's 78 MW assumed for the cruise terminals." },
-    2030: { points: ["C", "D", "E", "G", "H"], cap: 48, share: 100,
-      note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped. Grid: 48 MW of the port's 78 MW assumed for the cruise terminals." },
+    2028: { points: ["G", "H"], cap: 48, share: 65, plugIn: 85,
+      note: "The two connection points with a signed contract: H (MSC, in service 2027) and G (Royal Caribbean). Ships without public information: 65% assumed fitted (CLIA: 61% of member ships today, 86% by 2028). Grid: 48 MW of the port's 78 MW assumed for the cruise terminals. 85% of calls by equipped ships plug in." },
+    2030: { points: ["C", "D", "E", "G", "H"], cap: 48, share: 100, plugIn: 95,
+      note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped. Grid: 48 MW of the port's 78 MW assumed for the cruise terminals. 95% of calls by equipped ships plug in: skipping shore power then costs €1.50 per kWh (FuelEU), only exemptions remain." },
   };
   // most likely settings: what the reset button restores
   // plugIn: share of calls by equipped ships that actually connect (crew, faults, short notice; EU AFIR target is 90% of calls)
-  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 48, share: 65, conn: 60, plugIn: 85, prio: "emis", fuelEur: 150, adderEur: 40 };
-  const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share });
+  // most likely with the tool in place: the port coordinates berths (own terminal plus the public ones) and books plug slots (40 min to connect)
+  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "coord", cap: 48, share: 65, conn: 40, plugIn: 85, prio: "emis", fuelEur: 150, adderEur: 40 };
+  const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share, plugIn: YEARS[y].plugIn });
 
-  const KEY = "portbcn.scenario.v6";   // v6: 85% of equipped calls plug in, coordinated berths option
+  const KEY = "portbcn.scenario.v7";   // v6: 85% of equipped calls plug in, coordinated berths option
   function loadSettings() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && YEARS[s.year]) return { ...DEFAULTS, ...s }; } catch (e) { /* storage off */ }
     return { ...DEFAULTS, points: [...DEFAULTS.points] };
   }
   function saveSettings(S) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage off */ } }
-  function isDefault(S) { return JSON.stringify({ ...S, points: [...S.points].sort() }) === JSON.stringify({ ...DEFAULTS, points: [...DEFAULTS.points].sort() }); }
+  function isDefault(S) { const D = forYear(S.year); return JSON.stringify({ ...S, points: [...S.points].sort() }) === JSON.stringify({ ...D, points: [...D.points].sort() }); }
 
   /* ---------- helpers ---------- */
+  const strHash = t => { let h = 2166136261; for (let k = 0; k < t.length; k++) { h ^= t.charCodeAt(k); h = Math.imul(h, 16777619); } return h >>> 0; };
   const hash = n => { let x = Number(n) || 0; x = ((x >>> 16) ^ x) * 0x45d9f3b; x = ((x >>> 16) ^ x) * 0x45d9f3b; return ((x >>> 16) ^ x) >>> 0; };
   function localMidnight(d) {
     const guess = new Date(d + "T00:00:00Z");
@@ -127,7 +129,7 @@
       else if (st === "planned") ready = (r.ops_since || 9999) <= S.year;
       else if (st === "no") ready = false;
       else ready = (hash(c.imo || c.call_id || i) % 100) < S.share;
-      const plugs = (hash((Number(c.call_id) || i) * 7919 + 13) % 100) < (S.plugIn ?? 100);   // same call, same answer on every day and every page
+      const plugs = (hash(strHash(String(c.call_id ?? c.ship + c.eta)) ^ 0x5bd1e995) % 100) < (S.plugIn ?? 100);   // same call, same answer on every day and every page
       const readySrc = OPS_LABEL[st] + (st === "unknown" || st === "none" ? ` (assumed ${S.share}%)` : "");
       const tAt = h => D.temps[Math.max(0, Math.min(23, Math.floor(h)))] ?? 20;
       const hrs = []; for (let h = Math.floor(a); h < Math.ceil(b); h++) hrs.push(tAt(h));

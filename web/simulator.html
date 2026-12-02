@@ -180,7 +180,7 @@
         <div class="ctl">
           <label>Points can serve</label>
           <div class="seg" id="layout"><button data-l="fixed" class="on">Own</button><button data-l="coord">Own + public</button><button data-l="shared">Any</button></div>
-          <div class="hint">Own = only the points at the ship's own terminal. Own + public = berths coordinated by the port: any ship may use a free point at the public terminals C, D and E; G (Royal Caribbean) and H (MSC) stay private. Any = central converter with movable connection.</div>
+          <div class="hint">Own + public: ships may also use free plugs at C, D and E; G and H stay private. Any: every plug serves every ship.</div>
         </div>
         <div class="ctl">
           <label>Priority rule</label>
@@ -498,7 +498,7 @@ function notes(gridCo2){
 
 /* ---------- controls ---------- */
 const segWire = (id, attr, fn) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$(id).children].forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset[attr]); };
-$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S = { ...M.forYear(+b.dataset.y), layout: S.layout, prio: S.prio, conn: S.conn, plugIn: S.plugIn, fuelEur: S.fuelEur, adderEur: S.adderEur }; selected = null; save(); render(); };
+$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S = { ...M.forYear(+b.dataset.y), layout: S.layout, prio: S.prio, conn: S.conn, fuelEur: S.fuelEur, adderEur: S.adderEur }; selected = null; save(); render(); };
 $("pts").onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t; const p = new Set(S.points); p.has(t) ? p.delete(t) : p.add(t); S.points = [...p]; save(); render(); };
 segWire("layout", "l", v => { S.layout = v; save(); render(); });
 segWire("prio", "p", v => { S.prio = v; save(); render(); });
@@ -510,7 +510,7 @@ $("plugIn").oninput = e => { S.plugIn = +e.target.value; save(); render(); };
 $("share").oninput = e => { S.share = +e.target.value; save(); render(); };
 $("fuelEur").onchange = e => { S.fuelEur = Math.max(0, +e.target.value || 0); save(); render(); };
 $("adderEur").onchange = e => { S.adderEur = Math.max(0, +e.target.value || 0); save(); render(); };
-$("reset").onclick = () => { S = M.forYear(M.DEFAULTS.year); selected = null; save(); render(); };
+$("reset").onclick = () => { S = M.forYear(S.year); selected = null; save(); render(); };
 $("date").onchange = e => { if (!e.target.value) return; [...$("preset").children].forEach(x => x.classList.remove("on")); selected = null; loadDay(e.target.value); };
 let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 120); });
 

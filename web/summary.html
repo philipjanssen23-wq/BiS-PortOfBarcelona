@@ -140,13 +140,13 @@
     </section>
   </div>
 
-  <section class="panel">
-    <div class="ph"><h2>Results month by month</h2><span class="sub" id="tsub"></span></div>
+  <details class="panel fold">
+    <summary class="ph"><h2>Results month by month</h2><span class="sub" id="tsub"></span><span class="chev" aria-hidden="true"></span></summary>
     <div class="tbl-wrap"><table>
       <thead><tr><th>Month</th><th>Cruise calls</th><th>On shore power</th><th>Shore MWh</th><th>Fuel MWh</th><th>CO₂ avoided, t</th><th>NOx avoided, t</th><th>Electricity, €</th><th>Fuel + CO₂ avoided, €</th><th>Peak MW</th><th>Days at grid limit</th></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>
-  </section>
+  </details>
 </main>
 
 <div class="notes" id="notes"></div>
@@ -363,7 +363,7 @@ function drawChart(months){
 const lastFor = y => { const today = new Date().toISOString().slice(0, 10); return `${y}-12-31` < today ? `${y}-12-31` : M.addDays(today, -1); };
 $("preset").onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$("preset").children].forEach(x => x.classList.toggle("on", x === b)); endDay = lastFor(+b.dataset.p); $("end").value = endDay; render(); };
 $("end").onchange = e => { if (!e.target.value) return; [...$("preset").children].forEach(x => x.classList.remove("on")); endDay = e.target.value; render(); };
-$("reset").onclick = () => { S = M.forYear(M.DEFAULTS.year); M.saveSettings(S); render(); };
+$("reset").onclick = () => { S = M.forYear(S.year); M.saveSettings(S); render(); };
 window.addEventListener("storage", () => { S = M.loadSettings(); render(); });     // simulator open in another tab
 let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 150); });
 
