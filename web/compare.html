@@ -218,11 +218,12 @@ async function loadYear(y){
 }
 
 /* ---------- run every day twice ---------- */
-const KEYS = ["arrivals", "arrConn", "connected", "mwh", "co2", "nox", "so2", "pm", "costShore", "costFuel"];
+const KEYS = ["arrivals", "arrConn", "connected", "mwh", "co2", "nox", "so2", "pm", "costShore", "costFuel", "costEts"];
 const blank = () => Object.fromEntries(KEYS.map(k => [k, 0]).concat([["peak", 0], ["gridDays", 0]]));
 async function runYear(y, last, id){
   const months = Array.from({length: 12}, () => ({ wo: blank(), wi: blank(), days: 0, need: 0, co2Base: 0 }));
   const days = [];   // per day difference, for "where it matters"
+  const trW = M.callTracker(), trB = M.callTracker();   // calls of 2 h or more, connected on any day of the stay
   let inexact = 0, d = `${y}-01-01`, k = 0;
   const total = Math.round((Date.parse(last) - Date.parse(`${y}-01-01`)) / 864e5) + 1;
   while (d <= last) {
@@ -237,10 +238,11 @@ async function runYear(y, last, id){
       mo.need += B.m.mwhNeed; mo.co2Base += B.m.co2Base;
       for (const [side, r] of [["wo", W.m], ["wi", B.m]]) {
         const t = mo[side];
-        t.arrivals += r.arrivals; t.arrConn += r.arrivalsConnected; t.connected += r.connected; t.mwh += r.mwh; t.co2 += r.co2Avoid;
-        t.nox += r.noxAvoid; t.so2 += r.so2Avoid; t.pm += r.pmAvoid; t.costShore += r.costShore; t.costFuel += r.costFuel;
+        t.connected += r.connected; t.mwh += r.mwh; t.co2 += r.co2Avoid;
+        t.nox += r.noxAvoid; t.so2 += r.so2Avoid; t.pm += r.pmAvoid; t.costShore += r.costShore; t.costFuel += r.costFuel; t.costEts += r.costEts;
         t.peak = Math.max(t.peak, r.peak); if (r.gridHit) t.gridDays++;
       }
+      trW.add(W.m, +d.slice(5, 7) - 1); trB.add(B.m, +d.slice(5, 7) - 1);
       const dc = B.m.co2Avoid - W.m.co2Avoid;
       days.push({ d, dc, ships: calls.length, wo: W, wi: B });
     }
@@ -248,6 +250,8 @@ async function runYear(y, last, id){
     if (k % 20 === 0) { $("prog").style.width = (k / total * 100) + "%"; await new Promise(r => setTimeout(r)); if (id !== runId) return null; }
   }
   $("prog").style.width = "100%";
+  trW.byMonth().forEach((r, i) => { months[i].wo.arrivals = r.elig; months[i].wo.arrConn = r.eligConn; });
+  trB.byMonth().forEach((r, i) => { months[i].wi.arrivals = r.elig; months[i].wi.arrConn = r.eligConn; });
   const T = { wo: blank(), wi: blank(), days: 0, need: 0, co2Base: 0 };
   months.forEach(m => { T.days += m.days; T.need += m.need; T.co2Base += m.co2Base;
     for (const side of ["wo", "wi"]) for (const key in m[side]) T[side][key] = key === "peak" ? Math.max(T[side][key], m[side][key]) : T[side][key] + m[side][key]; });
@@ -298,9 +302,9 @@ async function render(){
   $("tsub").textContent = $("cmpsub").textContent;
 
   const pctWo = wo.arrivals ? wo.arrConn / wo.arrivals * 100 : 0, pctWi = wi.arrivals ? wi.arrConn / wi.arrivals * 100 : 0;
-  const net = s => s.costFuel - s.costShore;
+  const net = s => s.costFuel + s.costEts - s.costShore;
   const rows = [
-    ["Cruise calls on shore power", "share of arriving cruise calls", `${n0(wo.arrConn)} (${Math.round(pctWo)}%)`, `${n0(wi.arrConn)} (${Math.round(pctWi)}%)`, signed(wi.arrConn - wo.arrConn, n0) + " calls", change(wo.arrConn, wi.arrConn)],
+    ["Cruise calls on shore power", "calls of 2 h or more (EU definition)", `${n0(wo.arrConn)} (${Math.round(pctWo)}%)`, `${n0(wi.arrConn)} (${Math.round(pctWi)}%)`, signed(wi.arrConn - wo.arrConn, n0) + " calls", change(wo.arrConn, wi.arrConn)],
     ["Ship days on shore power", "a ship connected on a given day", n0(wo.connected), n0(wi.connected), signed(wi.connected - wo.connected, n0), change(wo.connected, wi.connected)],
     ["Energy from shore power", `of ${n0(T.need)} MWh ships need at berth`, n0(wo.mwh) + " MWh", n0(wi.mwh) + " MWh", signed(wi.mwh - wo.mwh, n0) + " MWh", change(wo.mwh, wi.mwh)],
     ["CO₂ avoided", "net of the grid's CO₂", n0(wo.co2) + " t", n0(wi.co2) + " t", signed(wi.co2 - wo.co2, n0) + " t", change(wo.co2, wi.co2)],
@@ -310,7 +314,7 @@ async function render(){
     ["Fuel not burned", "marine gasoil", n0(wo.mwh * 0.215) + " t", n0(wi.mwh * 0.215) + " t", signed((wi.mwh - wo.mwh) * 0.215, n0) + " t", change(wo.mwh, wi.mwh)],
     ["Fuel cost avoided", "for ship operators", eur(wo.costFuel), eur(wi.costFuel), signed(wi.costFuel - wo.costFuel, eur), change(wo.costFuel, wi.costFuel)],
     ["Electricity bought", `spot price plus €${S.adderEur} per MWh`, eur(wo.costShore), eur(wi.costShore), signed(wi.costShore - wo.costShore, eur), change(wo.costShore, wi.costShore)],
-    [net(wi) >= 0 ? "Net saving for ship operators" : "Net cost for ship operators", "fuel avoided minus electricity", eur(net(wo)), eur(net(wi)), signed(net(wi) - net(wo), eur), change(net(wo), net(wi))],
+    [net(wi) >= 0 ? "Net saving for ship operators" : "Net cost for ship operators", "fuel and EU ETS avoided minus electricity", eur(net(wo)), eur(net(wi)), signed(net(wi) - net(wo), eur), change(net(wo), net(wi))],
     ["Peak grid load", `limit ${S.cap} MW`, n1(wo.peak) + " MW", n1(wi.peak) + " MW", signed(wi.peak - wo.peak, n1) + " MW", change(wo.peak, wi.peak, true)],
     ["Days at the grid limit", "", n0(wo.gridDays), n0(wi.gridDays), signed(wi.gridDays - wo.gridDays, n0), change(wo.gridDays, wi.gridDays, true)],
   ];

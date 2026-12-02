@@ -4,34 +4,62 @@
   const tz = "Europe/Madrid";
 
   /* ---------- fixed assumptions (sources and status: docs/BiS Group 4 - Data overview.xlsx, sheet Assumptions) ---------- */
+  // Emission factors per MWh made on board at berth, by the fuel the ship burns there.
+  // MGO: auxiliary engines on marine gasoil with 0.1% sulphur (EU Sulphur Directive at berth).
+  // LNG: dual-fuel four-stroke engines in gas mode at low load; CO2e includes methane slip
+  //      (about 5 g CH4 per kWh at low load, GWP 28), NOx at IMO Tier III level.
+  const FUEL = {
+    MGO: { label: "marine gasoil", t: 0.215, co2: 0.69, co2Only: 0.69, nox: 10, so2: 0.43, pm: 0.2, cost: 1.0 },
+    LNG: { label: "LNG", t: 0.16, co2: 0.58, co2Only: 0.44, nox: 2, so2: 0.01, pm: 0.02, cost: 0.7 },
+  };
   const A = {
     kwPerGt: 0.045,        // hotel load at berth, kW per GT at 20 °C
     tempSlope: 0.025,      // +2.5% demand per °C above 20 °C (air conditioning)
-    co2Fuel: 0.69,         // t CO2 per MWh made on board (0.215 t gasoil per MWh x 3.206 t CO2 per t)
-    noxFuel: 10,           // kg NOx per MWh made on board (auxiliary engines)
-    so2Fuel: 0.43,         // kg SO2 per MWh (gasoil with 0.1% sulphur: 2 x 0.001 x 0.215 t per MWh)
-    pmFuel: 0.2,           // kg particulate matter per MWh (assumption, to verify)
+    fuel: FUEL,
+    co2Fuel: FUEL.MGO.co2, // t CO2 per MWh on marine gasoil (0.215 t per MWh x 3.206 t CO2 per t); kept for labels
+    noxFuel: FUEL.MGO.nox, // kg NOx per MWh on marine gasoil (auxiliary engines, Tier II)
+    so2Fuel: FUEL.MGO.so2, // kg SO2 per MWh (gasoil with 0.1% sulphur: 2 x 0.001 x 0.215 t per MWh)
+    pmFuel: FUEL.MGO.pm,   // kg particulate matter per MWh (assumption, to verify)
+    etsEur: 80,            // EUR per t CO2e, EU ETS; emissions at berth in EU ports are fully covered from 2026
+    plugMw: 16,            // most one connection point can supply (Terminal H is designed for 16 MVA)
     gridCo2Fallback: 0.10, // t CO2 per MWh if the day's grid value is missing
     priceFallback: 70,     // EUR per MWh if the day's price is missing
-    minStay: 2,            // hours; FuelEU exempts shorter stays
+    minStay: 2,            // hours; FuelEU and AFIR exempt shorter stays
   };
   const OPS_LABEL = { fitted: "Fitted, confirmed by the cruise line", likely: "Fitted, by cruise line policy", planned: "Retrofit planned",
     no: "Not fitted", unknown: "No public information", none: "No public information" };
   const gtFromLength = L => Math.round(0.00251 * Math.pow(L, 3.1));   // fit on 20 cruise ships, median error about 12%
+  const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+  // Cruise ships that run on LNG (cruise line statements and fleet lists, December 2026). All others: marine gasoil.
+  const LNG_SHIPS = new Set(["AIDANOVA", "AIDACOSMA", "COSTA SMERALDA", "COSTA TOSCANA", "IONA", "ARVIA", "SUN PRINCESS", "STAR PRINCESS",
+    "MARDI GRAS", "CARNIVAL CELEBRATION", "CARNIVAL JUBILEE", "MSC EURIBIA", "MSC WORLD EUROPA", "MSC WORLD AMERICA", "MSC WORLD ASIA",
+    "ICON OF THE SEAS", "STAR OF THE SEAS", "UTOPIA OF THE SEAS", "LEGEND OF THE SEAS", "SILVER NOVA", "SILVER RAY",
+    "DISNEY WISH", "DISNEY TREASURE", "DISNEY DESTINY", "MEIN SCHIFF RELAX", "MEIN SCHIFF FLOW", "EXPLORA III"].map(norm));
+  const fuelOf = ship => LNG_SHIPS.has(norm(ship)) ? "LNG" : "MGO";
+
+  // Plug status for ships missing from ships_ref or marked unknown there (same sources as research/ops_status.py).
+  const OPS_EXTRA = Object.fromEntries([
+    ...["MSC BELLISSIMA", "MSC SEASHORE", "MSC SEASCAPE", "MSC WORLD AMERICA", "MSC WORLD ASIA"].map(n => [n, ["fitted", "MSC Cruises", "MSC: every ship built since 2017 has shore power"]]),
+    ["WONDER OF THE SEAS", ["fitted", "Royal Caribbean", "Shore power listed in the ship's environmental fact sheet"]],
+    ["ICON OF THE SEAS", ["fitted", "Royal Caribbean", "Connected to shore power in Miami, 2024"]],
+    ...["UTOPIA OF THE SEAS", "STAR OF THE SEAS", "CELEBRITY BEYOND"].map(n => [n, ["likely", "Royal Caribbean Group", "Royal Caribbean Group: every ship delivered since 2020 has shore power"]]),
+  ].map(([n, v]) => [norm(n), v]));
+  const opsOf = (ship, r) => { const st = (r && r.ops_status) || "none", ex = OPS_EXTRA[norm(ship)]; return (st === "none" || st === "unknown") && ex ? ex[0] : st; };
 
   /* ---------- scenarios ---------- */
   const FUTURE_TERMINALS = ["C", "D", "E", "G", "H"];               // Moll Adossat after the reorganisation
   const YEARS = {
-    2028: { points: ["D", "E", "G", "H"], cap: 48, share: 40,
-      note: "Four connection points: H (MSC, the first one), G (new Royal Caribbean terminal) and D, E. The new terminal C opens this year without a point yet." },
-    2030: { points: ["C", "D", "E", "G", "H"], cap: 60, share: 100,
+    2028: { points: ["G", "H"], cap: 78, share: 65,
+      note: "The two connection points with a signed contract: H (MSC, in service 2027) and G (Royal Caribbean). Ships without public information: 65% assumed fitted (CLIA: 61% of member ships today, 86% by 2028)." },
+    2030: { points: ["C", "D", "E", "G", "H"], cap: 78, share: 100,
       note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped." },
   };
   // most likely settings: what the reset button restores
-  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 48, share: 40, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
+  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 78, share: 65, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
   const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share });
 
-  const KEY = "portbcn.scenario.v2";   // v2: share now applies only to ships without public information
+  const KEY = "portbcn.scenario.v3";   // v3: two contracted points in 2028, 78 MW grid, 16 MW per point
   function loadSettings() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && YEARS[s.year]) return { ...DEFAULTS, ...s }; } catch (e) { /* storage off */ }
     return { ...DEFAULTS, points: [...DEFAULTS.points] };
@@ -68,8 +96,10 @@
       const r = (D.ref && D.ref[c.imo]) || {};
       const gtEst = !r.gt;
       const gt = r.gt || (c.length_m ? gtFromLength(c.length_m) : 50000);
-      // equipped: researched status per ship (ships_ref), the scenario share only for ships without public information
-      const st = r.ops_status || "none";
+      // equipped: researched status per ship (ships_ref, then OPS_EXTRA), the scenario share only for ships without public information
+      const extra = OPS_EXTRA[norm(c.ship)];
+      const st = opsOf(c.ship, r);
+      const note = extra && st === extra[0] && !r.ops_note ? extra[2] : r.ops_note || null, line = r.line || (extra ? extra[1] : null);
       let ready;
       if (S.share >= 100) ready = true;                                   // 2030: FuelEU makes shore power mandatory
       else if (st === "fitted" || st === "likely") ready = true;
@@ -81,24 +111,34 @@
       const hrs = []; for (let h = Math.floor(a); h < Math.ceil(b); h++) hrs.push(tAt(h));
       const avgT = hrs.length ? hrs.reduce((x, y) => x + y, 0) / hrs.length : 20;
       const kwAt = t => gt * A.kwPerGt * (1 + A.tempSlope * Math.max(0, t - 20));
-      const kw = kwAt(avgT);
+      const kw = kwAt(avgT), kwMax = kwAt(hrs.length ? Math.max(...hrs) : 20);
+      const fuel = fuelOf(c.ship), f = FUEL[fuel];
       const term = (c.terminal || "?").toUpperCase();
-      return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, readySrc, opsStatus: st, opsNote: r.ops_note || null, opsSource: r.ops_source || null,
-        line: r.line || null, mrvBerth: r.mrv_co2_berth ?? null, mrvYear: r.mrv_year ?? null, avgT, kw, kwAt, tAt, term,
-        moved: !FUTURE_TERMINALS.includes(term), arrivesToday: a0 >= 0 && a0 < 24,
-        co2h: kw / 1000 * A.co2Fuel, noxh: kw / 1000 * A.noxFuel };
+      return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, readySrc, opsStatus: st, opsNote: note, opsSource: r.ops_source || null,
+        line, mrvBerth: r.mrv_co2_berth ?? null, mrvYear: r.mrv_year ?? null, avgT, kw, kwMax, kwAt, tAt, term, fuel, f,
+        moved: !FUTURE_TERMINALS.includes(term), arrivesToday: a0 >= 0 && a0 < 24, carried: a0 < 0,
+        co2h: kw / 1000 * f.co2, noxh: kw / 1000 * f.nox };
     });
+  }
+
+  // reasons a ship cannot be connected at all, whatever the allocation
+  function blocked(c) {
+    if (!c.ready) return "Not equipped";
+    if (c.stay < A.minStay) return "Stay under 2 h";
+    if (c.kwMax / 1000 > A.plugMw + 1e-9) return `Needs more than ${A.plugMw} MW`;
+    return null;
   }
 
   function allocate(calls, S) {
     const cw = S.conn / 60, pts = new Set(S.points);
     const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
-    res.forEach(c => { if (!c.ready) c.reason = "Not equipped"; else if (c.stay < A.minStay) c.reason = "Stay under 2 h"; });
+    res.forEach(c => { c.reason = blocked(c); });
     const order = res.filter(c => !c.reason);
     if (S.prio === "emis") order.sort((x, y) => (y.kw * (y.b - y.a - 2 * cw)) - (x.kw * (x.b - x.a - 2 * cw)));
     else if (S.prio === "worst") order.sort((x, y) => (x.kw * (x.b - x.a - 2 * cw)) - (y.kw * (y.b - y.a - 2 * cw)));
     else order.sort((x, y) => x.a0 - y.a0);
     if (S.layout === "fixed") order.sort((x, y) => x.moved - y.moved);          // own-terminal ships first
+    order.sort((x, y) => y.carried - x.carried);                               // ships already at berth since yesterday keep their point
     const lanes = FUTURE_TERMINALS.filter(t => pts.has(t)).map(t => ({ term: t, use: [] }));
     const load = new Array(96).fill(0);
     for (const c of order) {
@@ -124,31 +164,41 @@
   // energy and emissions for the part of each stay that falls on this day
   function metrics(res, load, D, S) {
     const gridCo2 = D.gridCo2 ?? A.gridCo2Fallback;
-    const m = { calls: res.length, ready: 0, connected: 0, arrivals: 0, arrivalsConnected: 0, mwh: 0, mwhNeed: 0, berthH: 0, elecH: 0,
-      costShore: 0, costFuel: 0, peak: Math.max(0, ...load), gridHit: false, reasons: {}, gridCo2 };
+    const m = { calls: res.length, ready: 0, connected: 0, arrivals: 0, arrivalsConnected: 0, eligibleAtBerth: 0, eligibleIds: [], connIds: [],
+      mwh: 0, mwhNeed: 0, berthH: 0, elecH: 0, fuelT: 0, co2Base: 0, co2Avoid: 0, noxBase: 0, noxAvoid: 0, so2Base: 0, so2Avoid: 0, pmBase: 0, pmAvoid: 0,
+      costShore: 0, costFuel: 0, costEts: 0, fuelCostBase: 0, lngCalls: 0, peak: Math.max(0, ...load), gridHit: false, reasons: {}, gridCo2 };
     res.forEach(c => {
+      const f = c.f, id = c.call_id ?? c.id;
       if (c.ready) m.ready++;
-      if (c.lane !== null) m.connected++;
-      if (c.arrivesToday) { m.arrivals++; if (c.lane !== null) m.arrivalsConnected++; }
-      if (c.reason && c.lane === null) m.reasons[c.reason.replace(/^No point at terminal .+$/, "No point at its terminal")] = (m.reasons[c.reason.replace(/^No point at terminal .+$/, "No point at its terminal")] || 0) + 1;
+      if (c.fuel === "LNG") m.lngCalls++;
+      if (c.stay >= A.minStay) m.eligibleAtBerth++;
+      if (c.lane !== null) { m.connected++; m.connIds.push(id); }
+      if (c.arrivesToday) {
+        m.arrivals++; if (c.lane !== null) m.arrivalsConnected++;
+        if (c.stay >= A.minStay) m.eligibleIds.push(id);                 // EU definition: calls of 2 h or more
+      }
+      if (c.reason && c.lane === null) { const r = c.reason.replace(/^No point at terminal .+$/, "No point at its terminal"); m.reasons[r] = (m.reasons[r] || 0) + 1; }
       if (c.reason === "Grid capacity reached") m.gridHit = true;
       m.berthH += Math.max(0, c.b - c.a);
-      for (let k = Math.floor(c.a * 4); k < Math.ceil(c.b * 4); k++) m.mwhNeed += c.kwAt(c.tAt(k / 4)) / 1000 * 0.25;
+      let need = 0;
+      for (let k = Math.floor(c.a * 4); k < Math.ceil(c.b * 4); k++) need += c.kwAt(c.tAt(k / 4)) / 1000 * 0.25;
+      m.mwhNeed += need; m.co2Base += need * f.co2; m.noxBase += need * f.nox; m.so2Base += need * f.so2; m.pmBase += need * f.pm;
+      m.fuelCostBase += need * S.fuelEur * f.cost;
       if (c.lane !== null) {
         const vs = Math.max(0, c.s), ve = Math.min(24, c.e);
+        let e = 0;
         for (let k = Math.floor(vs * 4); k < Math.ceil(ve * 4); k++) {
-          const e = c.kwAt(c.tAt(k / 4)) / 1000 * 0.25;
-          m.mwh += e; m.costShore += e * ((D.prices[Math.floor(k / 4)] ?? A.priceFallback) + S.adderEur); m.costFuel += e * S.fuelEur;
+          const ek = c.kwAt(c.tAt(k / 4)) / 1000 * 0.25;
+          e += ek; m.costShore += ek * ((D.prices[Math.floor(k / 4)] ?? A.priceFallback) + S.adderEur);
         }
+        m.mwh += e; m.fuelT += e * f.t;
+        m.costFuel += e * S.fuelEur * f.cost; m.costEts += e * f.co2 * A.etsEur;
+        m.co2Avoid += e * (f.co2 - gridCo2);                              // t CO2e, net of grid CO2
+        m.noxAvoid += e * f.nox; m.so2Avoid += e * f.so2; m.pmAvoid += e * f.pm;   // kg
         m.elecH += ve - vs;
       }
     });
-    m.co2Base = m.mwhNeed * A.co2Fuel;                 // t, if every ship stayed on its engines
-    m.co2Avoid = m.mwh * (A.co2Fuel - gridCo2);        // t, net of grid CO2
-    m.noxBase = m.mwhNeed * A.noxFuel; m.noxAvoid = m.mwh * A.noxFuel;   // kg
-    m.so2Base = m.mwhNeed * A.so2Fuel; m.so2Avoid = m.mwh * A.so2Fuel;   // kg
-    m.pmBase = m.mwhNeed * A.pmFuel;   m.pmAvoid = m.mwh * A.pmFuel;     // kg
-    m.fuelCostBase = m.mwhNeed * S.fuelEur;            // EUR, fuel bill if every ship stayed on fuel
+    m.saving = m.costFuel + m.costEts - m.costShore;                       // EUR, for ship operators
     return m;
   }
 
@@ -168,7 +218,7 @@
     const cw = S.conn / 60, pts = new Set(S.points);
     const lanesT = FUTURE_TERMINALS.filter(t => pts.has(t));
     const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
-    res.forEach(c => { if (!c.ready) c.reason = "Not equipped"; else if (c.stay < A.minStay) c.reason = "Stay under 2 h"; });
+    res.forEach(c => { c.reason = blocked(c); });
     const cand = [];
     for (const c of res) {
       if (c.reason) continue;
@@ -248,6 +298,21 @@
     return { res, load, lanes: lanesT.map(t => ({ term: t })), m: metrics(res, load, D, S), exact: true, n };
   }
 
-  window.PBModel = { optimizeDay, A, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
-    gtFromLength, hash, localMidnight, dayLabel, addDays, dayInputs, prepare, allocate, metrics, simulateDay, tz };
+  /* ---------- a year: per-call share on shore power (EU definition) ----------
+     A call counts once, in the month it arrives, if it stays 2 h or more; it counts as connected if it was
+     on shore power on any day of its stay (a ship arriving late in the evening may only plug in after midnight). */
+  function callTracker() {
+    const elig = new Map(), conn = new Set();
+    return {
+      add(m, month) { m.eligibleIds.forEach(id => elig.set(id, month)); m.connIds.forEach(id => conn.add(id)); },
+      byMonth() {
+        const out = Array.from({ length: 12 }, () => ({ elig: 0, eligConn: 0 }));
+        for (const [id, mo] of elig) { out[mo].elig++; if (conn.has(id)) out[mo].eligConn++; }
+        return out;
+      },
+    };
+  }
+
+  window.PBModel = { optimizeDay, A, FUEL, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
+    gtFromLength, hash, localMidnight, dayLabel, addDays, dayInputs, prepare, allocate, metrics, simulateDay, callTracker, fuelOf, opsOf, tz };
 })();

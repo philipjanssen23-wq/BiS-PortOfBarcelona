@@ -162,12 +162,12 @@
 
   <section class="panel scenario">
     <div class="ph"><h2>Scenario: what we assume for the simulated year</h2><span class="sub">The day you pick at the top provides the real ship traffic and weather.</span>
-      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 4 points, own terminal, 48 MW, 40% of ships without public info equipped"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
+      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 2 contracted points (G, H), own terminal, 78 MW, 65% of ships without public info equipped"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
     <div class="scn">
       <div class="scn-year">
         <span class="k">Year</span>
         <div class="years" id="years">
-          <button data-y="2028" class="on">2028<small>4 points</small></button><button data-y="2030">2030<small>5 points</small></button>
+          <button data-y="2028" class="on">2028<small>2 points</small></button><button data-y="2030">2030<small>5 points</small></button>
         </div>
         <p id="yearNote"></p>
       </div>
@@ -306,7 +306,7 @@ async function loadDay(d){
 
 /* ---------- render ---------- */
 const short = r => r.replace(/^No point at terminal (.+)$/, "no point at $1").replace("Point busy with another ship", "point busy")
-  .replace("Grid capacity reached", "grid full").replace("All points busy", "all points busy").replace("Stay under 2 h", "under 2 h").replace("Stay too short", "too short").replace("Connected outside this day", "other day");
+  .replace("Grid capacity reached", "grid full").replace("All points busy", "all points busy").replace("Stay under 2 h", "under 2 h").replace("Stay too short", "too short").replace("Connected outside this day", "other day").replace(/^Needs more than (\d+) MW$/, "over $1 MW");
 const eur = v => "€" + Math.round(v).toLocaleString("en-GB");
 const OPS_BADGE = { fitted: ["Plug fitted", "o-fit"], likely: ["Plug likely", "o-lik"], planned: ["Retrofit planned", "o-pla"], no: ["No plug", "o-no"], unknown: ["No info", "o-unk"], none: ["No info", "o-unk"] };
 function opsBadge(c){
@@ -334,16 +334,16 @@ function render(){
   syncPanel();
   if (!data) return;
   const { res, load, lanes, m } = M.simulateDay(data, S);
-  const pct = m.calls ? Math.round(m.connected / m.calls * 100) : 0;
+  const pct = m.eligibleAtBerth ? Math.round(m.connected / m.eligibleAtBerth * 100) : 0;   // EU definition: stays of 2 h or more
   const k = [
     ["Cruise ships at berth", m.calls, `${m.ready} of them can plug in (${S.year} assumption)`, true],
     ["Ships connected", `${m.connected} of ${m.ready}`, "of the ships that can plug in"],
-    ["Calls on shore power", pct + "%", `<span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`],
+    ["Calls on shore power", pct + "%", `of ${m.eligibleAtBerth} staying 2 h or more · <span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`],
     ["Energy from shore power", m.mwh.toFixed(0) + " MWh", `of ${m.mwhNeed.toFixed(0)} MWh ships need at berth`],
     ["CO₂ avoided", m.co2Avoid.toFixed(1) + " t", `of ${m.co2Base.toFixed(0)} t if all stay on fuel`],
     ["NOx avoided", m.noxAvoid.toFixed(0) + " kg", "local air pollutant"],
     ["Highest grid load", m.peak.toFixed(1) + " MW", `grid capacity ${S.cap} MW`],
-    ["Cost of the electricity", eur(m.costShore), `vs ${eur(m.costFuel)} for the same energy from fuel`],
+    ["Cost of the electricity", eur(m.costShore), `vs ${eur(m.costFuel + m.costEts)} for fuel and EU ETS`],
   ];
   $("kpis").innerHTML = k.map(([l, v, s, acc]) => `<div class="kpi${acc ? " accent" : ""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
@@ -358,7 +358,7 @@ function render(){
     else if (c.ready) st = `<span class="tag t-wait" title="${esc(c.reason)}">On fuel, ${esc(short(c.reason))}</span>`;
     else st = `<span class="tag t-no" title="${esc(c.readySrc)}">Not equipped</span>`;
     return `<tr class="row ${selected === c.id ? "sel" : ""}" data-id="${c.id}">
-      <td><div class="ship clip" title="${esc(c.ship)}">${esc(title(c.ship))}</div><div class="muted clip" title="${esc(c.operator || c.agent || "")}">${opsBadge(c)}${c.length_m ? Math.round(c.length_m) + " m, " : ""}${esc(title(c.from_port_name) || "?")} to ${esc(title(c.to_port_name) || "?")}</div></td>
+      <td><div class="ship clip" title="${esc(c.ship)}">${esc(title(c.ship))}</div><div class="muted clip" title="${esc(c.operator || c.agent || "")}">${opsBadge(c)}${c.fuel === "LNG" ? "LNG, " : ""}${c.length_m ? Math.round(c.length_m) + " m, " : ""}${esc(title(c.from_port_name) || "?")} to ${esc(title(c.to_port_name) || "?")}</div></td>
       <td>${esc(c.term)}${c.moved ? `<div class="muted" title="This terminal no longer exists in ${S.year}">moved</div>` : ""}</td>
       <td>${tLocal(c.eta)}${otherDay(c.eta)}</td><td>${tLocal(c.etd)}${otherDay(c.etd)}</td>
       <td class="num">${c.stay.toFixed(1)} h</td>
@@ -423,7 +423,7 @@ function drawGantt(res, lanes){
   svg.querySelectorAll(".blk").forEach(r => {
     const c = res.find(z => z.id === +r.dataset.id);
     r.onmousemove = ev => showTip(ev, c.lane !== null
-      ? `<b>${esc(title(c.ship))}</b><br>Point ${c.laneTerm}, berth at terminal ${esc(c.term)}${c.moved ? " (moved)" : ""}<br>At berth ${fmtH(Math.max(0, c.a0))} to ${fmtH(Math.min(24, c.b0))}<br>On shore power ${fmtShort(c)}<br>Avoids ${(c.kw / 1000 * (Math.min(24, c.e) - Math.max(0, c.s)) * A.co2Fuel).toFixed(1)} t CO₂ on fuel`
+      ? `<b>${esc(title(c.ship))}</b><br>Point ${c.laneTerm}, berth at terminal ${esc(c.term)}${c.moved ? " (moved)" : ""}<br>At berth ${fmtH(Math.max(0, c.a0))} to ${fmtH(Math.min(24, c.b0))}<br>On shore power ${fmtShort(c)}<br>Avoids ${(c.kw / 1000 * (Math.min(24, c.e) - Math.max(0, c.s)) * c.f.co2).toFixed(1)} t CO₂ on fuel`
       : `<b>${esc(title(c.ship))}</b><br>Terminal ${esc(c.term)}, at berth ${fmtH(c.a)} to ${fmtH(c.b)}<br>Stays on fuel: ${esc(c.reason.toLowerCase())}<br>${(c.kw / 1000).toFixed(1)} MW, ${c.co2h.toFixed(2)} t CO₂ per hour`);
     r.onmouseleave = hideTip;
     r.onclick = () => { selected = selected === c.id ? null : c.id; render(); };
@@ -486,7 +486,7 @@ function notes(gridCo2){
   if (data.gridCo2 == null) miss.push(`grid CO₂ (${A.gridCo2Fallback} t per MWh assumed)`);
   if (!data.pricesKnown) miss.push("electricity prices (70 EUR per MWh assumed)");
   $("notes").innerHTML = `<b>Data.</b> Cruise calls from Port of Barcelona open data. Hourly temperature from Open-Meteo. Grid CO₂ intensity for this day: ${gridCo2.toFixed(3)} t per MWh, and hourly spot prices, from Red Eléctrica.${miss.length ? " Missing for this day: " + miss.join(", ") + "." : ""}<br>
-  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board: ${A.co2Fuel} t CO₂ and ${A.noxFuel} kg NOx per MWh, fuel cost €${S.fuelEur} per MWh. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: researched per ship from cruise line statements (badge next to the ship name), the scenario share only for ships without public information. In ${S.year}, ships at terminals that no longer exist are moved to a terminal with a free point. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
+  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board on marine gasoil: ${A.fuel.MGO.co2} t CO₂ and ${A.fuel.MGO.nox} kg NOx per MWh; LNG ships: ${A.fuel.LNG.co2} t CO₂e (including methane slip) and ${A.fuel.LNG.nox} kg NOx per MWh. Fuel cost €${S.fuelEur} per MWh (LNG 30% less), EU ETS €${A.etsEur} per t CO₂. Each connection point supplies up to ${A.plugMw} MW. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: researched per ship from cruise line statements (badge next to the ship name), the scenario share only for ships without public information. In ${S.year}, ships at terminals that no longer exist are moved to a terminal with a free point. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
 }
 
 /* ---------- controls ---------- */

@@ -143,7 +143,7 @@
   <section class="panel">
     <div class="ph"><h2>Results month by month</h2><span class="sub" id="tsub"></span></div>
     <div class="tbl-wrap"><table>
-      <thead><tr><th>Month</th><th>Cruise calls</th><th>On shore power</th><th>Shore MWh</th><th>Fuel MWh</th><th>CO₂ avoided, t</th><th>NOx avoided, t</th><th>Electricity, €</th><th>Fuel avoided, €</th><th>Peak MW</th><th>Days at grid limit</th></tr></thead>
+      <thead><tr><th>Month</th><th>Cruise calls</th><th>On shore power</th><th>Shore MWh</th><th>Fuel MWh</th><th>CO₂ avoided, t</th><th>NOx avoided, t</th><th>Electricity, €</th><th>Fuel + CO₂ avoided, €</th><th>Peak MW</th><th>Days at grid limit</th></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>
   </section>
@@ -196,8 +196,8 @@ async function loadYear(y){
 
 /* ---------- run every day ---------- */
 function runYear(y, last){
-  const months = Array.from({length: 12}, () => ({ arrivals: 0, arrConn: 0, mwh: 0, need: 0, co2: 0, co2Base: 0, nox: 0, so2: 0, pm: 0, costShore: 0, costFuel: 0, fuelBase: 0, peak: 0, gridDays: 0, days: 0, cruiseDays: 0 }));
-  const reasons = {};
+  const months = Array.from({length: 12}, () => ({ arrivals: 0, elig: 0, eligConn: 0, mwh: 0, need: 0, fuelT: 0, co2: 0, co2Base: 0, nox: 0, noxBase: 0, so2: 0, so2Base: 0, pm: 0, pmBase: 0, costShore: 0, costFuel: 0, costEts: 0, fuelBase: 0, peak: 0, gridDays: 0, days: 0, cruiseDays: 0 }));
+  const reasons = {}, track = M.callTracker();
   let d = `${y}-01-01`;
   while (d <= last) {
     const start = M.localMidnight(d), s0 = start.getTime(), e0 = s0 + 864e5;
@@ -208,14 +208,17 @@ function runYear(y, last){
       const D = { day: d, start, calls, ref: cache.ref, ...M.dayInputs(cache.inputs[d]) };
       const { m } = M.simulateDay(D, S);
       mo.cruiseDays++;
-      mo.arrivals += m.arrivals; mo.arrConn += m.arrivalsConnected; mo.mwh += m.mwh; mo.need += m.mwhNeed;
-      mo.co2 += m.co2Avoid; mo.co2Base += m.co2Base; mo.nox += m.noxAvoid; mo.so2 += m.so2Avoid; mo.pm += m.pmAvoid;
-      mo.costShore += m.costShore; mo.costFuel += m.costFuel; mo.fuelBase += m.fuelCostBase;
+      mo.arrivals += m.arrivals; mo.mwh += m.mwh; mo.need += m.mwhNeed; mo.fuelT += m.fuelT;
+      mo.co2 += m.co2Avoid; mo.co2Base += m.co2Base; mo.nox += m.noxAvoid; mo.noxBase += m.noxBase;
+      mo.so2 += m.so2Avoid; mo.so2Base += m.so2Base; mo.pm += m.pmAvoid; mo.pmBase += m.pmBase;
+      mo.costShore += m.costShore; mo.costFuel += m.costFuel; mo.costEts += m.costEts; mo.fuelBase += m.fuelCostBase;
+      track.add(m, +d.slice(5, 7) - 1);
       mo.peak = Math.max(mo.peak, m.peak); if (m.gridHit) mo.gridDays++;
       for (const [r, k] of Object.entries(m.reasons)) reasons[r] = (reasons[r] || 0) + k;
     }
     d = M.addDays(d, 1);
   }
+  track.byMonth().forEach((r, i) => { months[i].elig = r.elig; months[i].eligConn = r.eligConn; });
   const T = months.reduce((t, m) => { for (const k in m) t[k] = k === "peak" ? Math.max(t[k] || 0, m[k]) : (t[k] || 0) + m[k]; return t; }, {});
   return { months, T, reasons };
 }
@@ -252,27 +255,27 @@ async function render(){
   $("src").textContent = `${n0(T.days)} days, ${n0(T.arrivals)} cruise calls`; $("live").classList.remove("stale");
   $("tsub").textContent = full ? `${y}, full year` : `${y}, up to ${new Date(endDay + "T12:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "short"})}`;
 
-  const pct = T.arrivals ? T.arrConn / T.arrivals * 100 : 0;
+  const pct = T.elig ? T.eligConn / T.elig * 100 : 0;      // EU definition: calls of 2 h or more
   const share = T.need ? T.mwh / T.need * 100 : 0;
   const co2Pct = T.co2Base ? T.co2 / T.co2Base * 100 : 0;
-  const fuelT = T.mwh * 0.215;
-  const net = T.costFuel - T.costShore;
+  const fuelT = T.fuelT;
+  const net = T.costFuel + T.costEts - T.costShore;
   $("k1").innerHTML = [
     kpi("Cruise calls", n0(T.arrivals), `on ${n0(T.cruiseDays)} ${T.cruiseDays === 1 ? "day" : "days"} with cruise ships`, {accent: true}),
-    kpi("Calls on shore power", Math.round(pct) + "%", `<span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`, {meter: pct}),
+    kpi("Calls on shore power", Math.round(pct) + "%", `${n0(T.eligConn)} of ${n0(T.elig)} calls of 2 h or more · <span class="${pct >= 90 ? "good" : "bad"}">EU target 90% by 2030</span>`, {meter: pct}),
     kpi("Energy from shore power", n0(T.mwh) + " MWh", `${Math.round(share)}% of ${n0(T.need)} MWh needed at berth`, {meter: share}),
-    kpi("Fuel not burned", n0(fuelT) + " t", "marine gasoil, about 0.215 t per MWh"),
+    kpi("Fuel not burned", n0(fuelT) + " t", "marine gasoil and LNG"),
   ].join("");
   $("k2").innerHTML = [
     kpi("CO₂ avoided", n0(T.co2) + " t", `${Math.round(co2Pct)}% of ${n0(T.co2Base)} t emitted at berth on fuel`, {meter: co2Pct}),
-    kpi("NOx avoided", n1(T.nox / 1000) + " t", `of ${n1(T.need * A.noxFuel / 1000)} t at berth, harms air in the city`),
-    kpi("SO₂ avoided", n0(T.so2) + " kg", `of ${n0(T.need * A.so2Fuel)} kg, fuel with 0.1% sulphur`),
-    kpi("Particles avoided", n0(T.pm) + " kg", `of ${n0(T.need * A.pmFuel)} kg PM, estimate`),
+    kpi("NOx avoided", n1(T.nox / 1000) + " t", `of ${n1(T.noxBase / 1000)} t at berth, harms air in the city`),
+    kpi("SO₂ avoided", n0(T.so2) + " kg", `of ${n0(T.so2Base)} kg, gasoil with 0.1% sulphur`),
+    kpi("Particles avoided", n0(T.pm) + " kg", `of ${n0(T.pmBase)} kg PM, estimate`),
   ].join("");
   $("k3").innerHTML = [
     kpi("Electricity bought", eur(T.costShore), `spot price plus €${S.adderEur} per MWh grid fees`),
-    kpi("Fuel cost avoided", eur(T.costFuel), `of ${eur(T.fuelBase)} fuel bill at berth`),
-    kpi(net >= 0 ? "Saving for ship operators" : "Extra cost for ship operators", eur(Math.abs(net)), net >= 0 ? "fuel avoided minus electricity" : "electricity costs more than the fuel it replaces", {}),
+    kpi("Fuel and CO₂ cost avoided", eur(T.costFuel + T.costEts), `incl. ${eur(T.costEts)} EU ETS at €${A.etsEur} per t CO₂`),
+    kpi(net >= 0 ? "Saving for ship operators" : "Extra cost for ship operators", eur(Math.abs(net)), net >= 0 ? "fuel and EU ETS avoided minus electricity" : "electricity costs more than the fuel and CO₂ it replaces", {}),
     kpi("Peak grid load", n1(T.peak) + " MW", `limit ${S.cap} MW, reached on ${n0(T.gridDays)} ${T.gridDays === 1 ? "day" : "days"}`, {meter: T.peak / S.cap * 100}),
   ].join("");
 
@@ -285,10 +288,10 @@ async function render(){
     + `<div class="hint">Counted once per ship per day at berth (${n0(total)} in total). Not equipped comes from the researched plug status per ship, plus the scenario share for ships without public information; no point and busy points depend on the connection points.</div>`
     : `<div class="hint">Every cruise ship was connected.</div>`;
 
-  $("tbody").innerHTML = months.map((m, i) => m.days ? `<tr><td>${MONTHS[i]}</td><td>${n0(m.arrivals)}</td><td>${m.arrivals ? Math.round(m.arrConn / m.arrivals * 100) + "%" : ""}</td><td>${n0(m.mwh)}</td><td>${n0(m.need - m.mwh)}</td><td>${n0(m.co2)}</td><td>${n1(m.nox / 1000)}</td><td>${n0(m.costShore)}</td><td>${n0(m.costFuel)}</td><td>${m.peak ? n1(m.peak) : ""}</td><td>${m.gridDays || ""}</td></tr>` : "").join("")
-    + `<tr class="total"><td>Total</td><td>${n0(T.arrivals)}</td><td>${Math.round(pct)}%</td><td>${n0(T.mwh)}</td><td>${n0(T.need - T.mwh)}</td><td>${n0(T.co2)}</td><td>${n1(T.nox / 1000)}</td><td>${n0(T.costShore)}</td><td>${n0(T.costFuel)}</td><td>${n1(T.peak)}</td><td>${T.gridDays || ""}</td></tr>`;
+  $("tbody").innerHTML = months.map((m, i) => m.days ? `<tr><td>${MONTHS[i]}</td><td>${n0(m.arrivals)}</td><td>${m.elig ? Math.round(m.eligConn / m.elig * 100) + "%" : ""}</td><td>${n0(m.mwh)}</td><td>${n0(m.need - m.mwh)}</td><td>${n0(m.co2)}</td><td>${n1(m.nox / 1000)}</td><td>${n0(m.costShore)}</td><td>${n0(m.costFuel + m.costEts)}</td><td>${m.peak ? n1(m.peak) : ""}</td><td>${m.gridDays || ""}</td></tr>` : "").join("")
+    + `<tr class="total"><td>Total</td><td>${n0(T.arrivals)}</td><td>${Math.round(pct)}%</td><td>${n0(T.mwh)}</td><td>${n0(T.need - T.mwh)}</td><td>${n0(T.co2)}</td><td>${n1(T.nox / 1000)}</td><td>${n0(T.costShore)}</td><td>${n0(T.costFuel + T.costEts)}</td><td>${n1(T.peak)}</td><td>${T.gridDays || ""}</td></tr>`;
 
-  $("notes").innerHTML = `<b>How this is computed.</b> Each day from 1 January is simulated on its own with that day's real cruise calls, hourly temperature, grid CO₂ intensity and electricity prices, then added up. Energy needed at berth is what all cruise ships would draw while berthed; shore power covers the part where a ship is connected. CO₂ avoided is net of the grid's CO₂. Ship operators' saving compares their fuel cost with the electricity price; port fee discounts, EU emissions trading costs and the investment in connection points are not included yet. Same assumptions as the simulator.`;
+  $("notes").innerHTML = `<b>How this is computed.</b> Each day from 1 January is simulated on its own with that day's real cruise calls, hourly temperature, grid CO₂ intensity and electricity prices, then added up. Energy needed at berth is what all cruise ships would draw while berthed; shore power covers the part where a ship is connected. CO₂ avoided is net of the grid's CO₂. Calls on shore power follows the EU definition: calls of 2 h or more, each counted once in the month it arrives, connected if it was on shore power at any time of its stay. LNG-powered ships use LNG emission factors, including methane slip. Ship operators' saving compares fuel and EU ETS costs (€${A.etsEur} per t CO₂, all emissions at berth covered from 2026) with the electricity price; port fee discounts and the investment in connection points are not included. Same assumptions as the simulator.`;
 }
 
 const OPS_ORDER = [["fitted", "Plug fitted, confirmed by the line", "#2f7d4f"], ["likely", "Plug fitted by line policy (new or sister ship)", "#7fbf98"],
@@ -296,7 +299,7 @@ const OPS_ORDER = [["fitted", "Plug fitted, confirmed by the line", "#2f7d4f"], 
 function drawOps(y, last){
   const endT = M.localMidnight(M.addDays(last, 1)).getTime(), y0 = M.localMidnight(`${y}-01-01`).getTime();
   const arr = cache.calls.filter(c => { const t = Date.parse(c.eta); return t >= y0 && t < endT; });
-  const stOf = c => { const st = (cache.ref[c.imo] || {}).ops_status; return st && st !== "unknown" ? st : "none"; };
+  const stOf = c => { const st = M.opsOf(c.ship, cache.ref[c.imo]); return st && st !== "unknown" ? st : "none"; };
   const cnt = {}; arr.forEach(c => { const k = stOf(c); cnt[k] = (cnt[k] || 0) + 1; });
   const tot = arr.length || 1;
   const bar = OPS_ORDER.map(([k, , col]) => cnt[k] ? `<i style="width:${cnt[k] / tot * 100}%;background:${col}" title="${n0(cnt[k])} calls"></i>` : "").join("");
@@ -313,7 +316,7 @@ function drawMrv(){
   const len = {}; cache.calls.forEach(c => { if (c.length_m) len[c.imo] = Math.max(len[c.imo] || 0, c.length_m); });
   const pts = Object.values(cache.ref).filter(r => r.mrv_co2_berth > 0 && r.mrv_hours_sea >= 5000 && len[r.imo] > 150).map(r => {
     const gt = r.gt || M.gtFromLength(len[r.imo]);
-    const model = gt * A.kwPerGt / 1000, eu = r.mrv_co2_berth / A.co2Fuel / Math.max(1, 8760 - r.mrv_hours_sea);
+    const model = gt * A.kwPerGt / 1000, eu = r.mrv_co2_berth / A.fuel[M.fuelOf(r.ship)].co2Only / Math.max(1, 8760 - r.mrv_hours_sea);
     return { ship: r.ship, model, eu, ratio: eu / model, year: r.mrv_year };
   }).sort((a, b) => a.ratio - b.ratio);
   if (!pts.length) { $("mrv").innerHTML = `<div class="hint">No EU data loaded yet.</div>`; return; }
@@ -324,7 +327,7 @@ function drawMrv(){
     <div class="muted" style="margin:-4px 0 10px">Middle half of ships between ${n1(lo)}× and ${n1(hi)}×</div>
     <table class="mini"><thead><tr><th>Ship</th><th class="num">Our estimate</th><th class="num">From EU data</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(title(r.ship || ""))}</td><td class="num">${n1(r.model)} MW</td><td class="num">${n1(r.eu)} MW</td></tr>`).join("")}</tbody></table>
-    <div class="hint">EU MRV ${pts[0].year}: each ship reports its CO₂ at berth in EU ports for the year. We use ships that spend at least 5,000 hours a year at sea in EU waters, so almost all their port time is in the EU, and divide by the rest of the year to get average power at berth. That overstates time at berth and understates power for ships running on LNG, so the true figure is likely a bit above the median. The check says our formula (${A.kwPerGt} kW per GT) is in the right range.</div>`;
+    <div class="hint">EU MRV ${pts[0].year}: each ship reports its CO₂ at berth in EU ports for the year. We use ships that spend at least 5,000 hours a year at sea in EU waters, so almost all their port time is in the EU, and divide by the rest of the year to get average power at berth. That overstates time at berth, so the true figure is likely a bit above the median. LNG ships are converted with the LNG factor. The check says our formula (${A.kwPerGt} kW per GT) is in the right range.</div>`;
 }
 
 function drawChart(months){

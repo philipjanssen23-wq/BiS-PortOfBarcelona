@@ -23,6 +23,10 @@ S = {
  "nclh": "https://www.pressreader.com/australia/cruise-weekly/20230607/281530820418575",
  "viking": "https://www.cruiseeurope.com/news/news-ce-press-1646661086/",
  "carnival": "https://www.marinelog.com/passenger/cruiseships/carnival-conquest-will-be-first-ship-to-plug-in-to-shore-power-at-port-miami/",
+ "msc25": "https://www.cruisehive.com/msc-celebrates-milestone-back-to-back-shore-power-connections/189176",
+ "rci_wonder": "https://royalcaribbeanpresscenter.com/download-fact-sheet-environmental/34",
+ "icon_miami": "https://cruiseindustrynews.com/cruise-news/2024/10/royal-caribbeans-icon-set-to-use-shore-power-in-miami-in-november/",
+ "rcg25": "https://www.royalcaribbeangroup.com/energy-efficiency",
 }
 
 # name: (line, status, since, source key, note)
@@ -33,6 +37,9 @@ def put(names, line, status, src, note, since=None):
 put(["MSC WORLD EUROPA", "MSC SEAVIEW", "MSC GRANDIOSA", "MSC SEASIDE", "MSC MERAVIGLIA", "MSC VIRTUOSA", "MSC EURIBIA", "MSC WORLD ASIA"],
     "MSC Cruises", "fitted", "msc", "MSC: every ship built since 2017 has shore power")
 put(["MSC FANTASIA"], "MSC Cruises", "fitted", "msc24", "Retrofitted in 2023")
+# added 2 Dec 2026: MSC ships built since 2017 that were missing (MSC Group: 18 of 25 ships fitted, all built since 2017)
+put(["MSC BELLISSIMA", "MSC SEASHORE", "MSC SEASCAPE", "MSC WORLD AMERICA", "MSC WORLD ASIA"],
+    "MSC Cruises", "fitted", "msc25", "MSC: every ship built since 2017 has shore power")
 put(["MSC MAGNIFICA"], "MSC Cruises", "fitted", "msc", "Retrofit finished December 2025")
 put(["MSC SPLENDIDA", "MSC MUSICA"], "MSC Cruises", "planned", "msc24", "Retrofit announced for 2024, completion not confirmed", since=2026)
 put(["MSC ORCHESTRA", "MSC SINFONIA", "MSC ARMONIA", "MSC OPERA", "MSC LIRICA"],
@@ -58,6 +65,11 @@ put(["MEIN SCHIFF 2", "MEIN SCHIFF 6", "MEIN SCHIFF 7", "MEIN SCHIFF RELAX", "ME
     "TUI Cruises", "likely", "tui", "TUI: whole fleet fitted except Mein Schiff 3 (retrofit 2025); new ships built with it")
 put(["EUROPA", "EUROPA 2", "HANSEATIC NATURE"], "Hapag-Lloyd Cruises", "fitted", "tui", "Hapag-Lloyd Cruises fleet equipped for shore power")
 put(["ODYSSEY OF THE SEAS", "LEGEND OF THE SEAS"], "Royal Caribbean", "likely", "rcg", "Royal Caribbean Group: every ship delivered since 2020 has shore power")
+# added 2 Dec 2026
+put(["WONDER OF THE SEAS"], "Royal Caribbean", "fitted", "rci_wonder", "Shore power listed in the ship's environmental fact sheet")
+put(["ICON OF THE SEAS"], "Royal Caribbean", "fitted", "icon_miami", "Connected to shore power in Miami, November 2024")
+put(["UTOPIA OF THE SEAS", "STAR OF THE SEAS"], "Royal Caribbean", "likely", "rcg25", "Royal Caribbean Group: all new ships are built with shore power")
+put(["CELEBRITY BEYOND"], "Celebrity", "likely", "rcg25", "Edge class, delivered 2022; all new Group ships are built with shore power")
 put(["CELEBRITY APEX", "CELEBRITY ASCENT", "CELEBRITY XCEL"], "Celebrity", "likely", "rcg", "Edge class, delivered 2020 or later with shore power")
 put(["SILVER NOVA", "SILVER RAY", "SILVER DAWN", "SILVER MOON"], "Silversea", "likely", "rcg", "Royal Caribbean Group ship delivered 2020 or later")
 put(["OASIS OF THE SEAS", "ALLURE OF THE SEAS", "HARMONY OF THE SEAS", "ANTHEM OF THE SEAS", "VOYAGER OF THE SEAS", "EXPLORER OF THE SEAS",
