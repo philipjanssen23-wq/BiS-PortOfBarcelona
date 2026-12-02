@@ -179,8 +179,8 @@
         </div>
         <div class="ctl">
           <label>Points can serve</label>
-          <div class="seg" id="layout"><button data-l="fixed" class="on">Own terminal</button><button data-l="shared">Any terminal</button></div>
-          <div class="hint">Any terminal = central converter with movable connection, our recommendation.</div>
+          <div class="seg" id="layout"><button data-l="fixed" class="on">Own</button><button data-l="coord">Own + public</button><button data-l="shared">Any</button></div>
+          <div class="hint">Own = only the points at the ship's own terminal. Own + public = berths coordinated by the port: any ship may use a free point at the public terminals C, D and E; G (Royal Caribbean) and H (MSC) stay private. Any = central converter with movable connection.</div>
         </div>
         <div class="ctl">
           <label>Priority rule</label>
@@ -198,7 +198,13 @@
         </div>
         <div class="ctl">
           <label>Connect and disconnect <b id="connV">60 min</b></label>
-          <input type="range" id="conn" min="30" max="120" step="15" value="60">
+          <input type="range" id="conn" min="30" max="120" step="5" value="60">
+          <div class="hint">60 min is typical today; 40 min with a trained crew and booked slots.</div>
+        </div>
+        <div class="ctl">
+          <label>Equipped calls that actually plug in <b id="plugInV"></b></label>
+          <input type="range" id="plugIn" min="50" max="100" step="5">
+          <div class="hint">Crew, faults or short notice: not every equipped ship connects every time. EU AFIR target: 90% of calls.</div>
         </div>
         <div class="ctl">
           <label>Costs per MWh</label>
@@ -306,7 +312,7 @@ async function loadDay(d){
 
 /* ---------- render ---------- */
 const short = r => r.replace(/^No point at terminal (.+)$/, "no point at $1").replace("Point busy with another ship", "point busy")
-  .replace("Grid capacity reached", "grid full").replace("All points busy", "all points busy").replace("Stay under 2 h", "under 2 h").replace("Stay too short", "too short").replace("Connected outside this day", "other day").replace(/^Needs more than (\d+) MW$/, "over $1 MW");
+  .replace("Grid capacity reached", "grid full").replace("All points busy", "all points busy").replace("Stay under 2 h", "under 2 h").replace("Stay too short", "too short").replace("Connected outside this day", "other day").replace("Equipped, did not plug in", "did not plug in").replace(/^Needs more than (\d+) MW$/, "over $1 MW");
 const eur = v => "€" + Math.round(v).toLocaleString("en-GB");
 const OPS_BADGE = { fitted: ["Plug fitted", "o-fit"], likely: ["Plug likely", "o-lik"], planned: ["Retrofit planned", "o-pla"], no: ["No plug", "o-no"], unknown: ["No info", "o-unk"], none: ["No info", "o-unk"] };
 function opsBadge(c){
@@ -323,6 +329,7 @@ function syncPanel(){
   $("capV").textContent = S.cap + " MW"; $("cap").value = S.cap;
   $("shareV").textContent = S.share + "%"; $("share").value = S.share;
   $("connV").textContent = S.conn + " min"; $("conn").value = S.conn;
+  $("plugInV").textContent = S.plugIn + "%"; $("plugIn").value = S.plugIn;
   const pts = new Set(S.points);
   $("ptsV").textContent = pts.size + (pts.size === 1 ? " point" : " points");
   $("pts").innerHTML = FUTURE_TERMINALS.map(t => `<button data-t="${t}" class="${pts.has(t) ? "on" : ""}" aria-pressed="${pts.has(t)}">${t}</button>`).join("");
@@ -404,7 +411,7 @@ function drawGantt(res, lanes){
     s += `<rect x="${x(c.e)}" y="${y}" width="${Math.max(0, x(c.b0) - x(c.e))}" height="${h}" rx="4" fill="#d5dee6"/>`;
     s += `<rect class="blk" data-id="${c.id}" x="${x(c.s)}" y="${y}" width="${Math.max(2, x(c.e) - x(c.s))}" height="${h}" rx="5" fill="${sel ? "#0b3a5b" : "#1d6fa5"}" style="cursor:pointer"/>`;
     const w = x(c.e) - x(c.s);
-    if (w > 90) s += `<text x="${x(c.s) + 8}" y="${y + 15}" font-size="12" font-weight="700" fill="#fff" pointer-events="none">${esc(title(c.ship))}${c.moved ? " (moved from " + esc(c.term) + ")" : S.layout === "shared" && c.term !== c.laneTerm ? " (berth " + esc(c.term) + ")" : ""}</text>`;
+    if (w > 90) s += `<text x="${x(c.s) + 8}" y="${y + 15}" font-size="12" font-weight="700" fill="#fff" pointer-events="none">${esc(title(c.ship))}${c.moved ? " (moved from " + esc(c.term) + ")" : S.layout !== "fixed" && c.term !== c.laneTerm ? " (berth " + esc(c.term) + ")" : ""}</text>`;
     if (w > 150) s += `<text x="${x(c.s) + 8}" y="${y + 29}" font-size="10.5" fill="#d6e6f2" pointer-events="none">${fmtShort(c)}</text>`;
   });
   if (nW) {
@@ -486,12 +493,12 @@ function notes(gridCo2){
   if (data.gridCo2 == null) miss.push(`grid CO₂ (${A.gridCo2Fallback} t per MWh assumed)`);
   if (!data.pricesKnown) miss.push("electricity prices (70 EUR per MWh assumed)");
   $("notes").innerHTML = `<b>Data.</b> Cruise calls from Port of Barcelona open data. Hourly temperature from Open-Meteo. Grid CO₂ intensity for this day: ${gridCo2.toFixed(3)} t per MWh, and hourly spot prices, from Red Eléctrica.${miss.length ? " Missing for this day: " + miss.join(", ") + "." : ""}<br>
-  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board on marine gasoil: ${A.fuel.MGO.co2} t CO₂ and ${A.fuel.MGO.nox} kg NOx per MWh; LNG ships: ${A.fuel.LNG.co2} t CO₂e (including methane slip) and ${A.fuel.LNG.nox} kg NOx per MWh. Fuel cost €${S.fuelEur} per MWh (LNG 30% less), EU ETS €${A.etsEur} per t CO₂. Each connection point supplies up to ${A.plugMw} MW. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: researched per ship from cruise line statements (badge next to the ship name), the scenario share only for ships without public information. From ${S.year}, ships berth by cruise line: MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C (with "serves any terminal" a point can serve any ship). Grid capacity for the cruise terminals: ${S.cap} MW of the port's 78 MW. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
+  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board on marine gasoil: ${A.fuel.MGO.co2} t CO₂ and ${A.fuel.MGO.nox} kg NOx per MWh; LNG ships: ${A.fuel.LNG.co2} t CO₂e (including methane slip) and ${A.fuel.LNG.nox} kg NOx per MWh. Fuel cost €${S.fuelEur} per MWh (LNG 30% less), EU ETS €${A.etsEur} per t CO₂. Each connection point supplies up to ${A.plugMw} MW. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: researched per ship from cruise line statements (badge next to the ship name), the scenario share only for ships without public information. From ${S.year}, ships berth by cruise line: MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C (with "own + public" any ship may also use the points at C, D and E; with "any terminal" every point can serve any ship). ${S.plugIn}% of calls by equipped ships actually plug in (the same calls on every page). Grid capacity for the cruise terminals: ${S.cap} MW of the port's 78 MW. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
 }
 
 /* ---------- controls ---------- */
 const segWire = (id, attr, fn) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$(id).children].forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset[attr]); };
-$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S = { ...M.forYear(+b.dataset.y), layout: S.layout, prio: S.prio, conn: S.conn, fuelEur: S.fuelEur, adderEur: S.adderEur }; selected = null; save(); render(); };
+$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S = { ...M.forYear(+b.dataset.y), layout: S.layout, prio: S.prio, conn: S.conn, plugIn: S.plugIn, fuelEur: S.fuelEur, adderEur: S.adderEur }; selected = null; save(); render(); };
 $("pts").onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t; const p = new Set(S.points); p.has(t) ? p.delete(t) : p.add(t); S.points = [...p]; save(); render(); };
 segWire("layout", "l", v => { S.layout = v; save(); render(); });
 segWire("prio", "p", v => { S.prio = v; save(); render(); });
@@ -499,6 +506,7 @@ segWire("filter", "f", v => { filt = v; render(); });
 segWire("preset", "p", v => { selected = null; loadDay(presetDay(v)); });
 $("cap").oninput = e => { S.cap = +e.target.value; save(); render(); };
 $("conn").oninput = e => { S.conn = +e.target.value; save(); render(); };
+$("plugIn").oninput = e => { S.plugIn = +e.target.value; save(); render(); };
 $("share").oninput = e => { S.share = +e.target.value; save(); render(); };
 $("fuelEur").onchange = e => { S.fuelEur = Math.max(0, +e.target.value || 0); save(); render(); };
 $("adderEur").onchange = e => { S.adderEur = Math.max(0, +e.target.value || 0); save(); render(); };

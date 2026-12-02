@@ -68,10 +68,18 @@ async function grid() {
   while (from <= yesterday && timeLeft() > 25_000) {
     const end = [addDays(from, 180), yesterday].sort()[0];
     const q = `start_date=${from}T00:00&end_date=${end}T23:59&time_trunc=day&${GEO}`;
-    const [gen, em] = await Promise.all([
-      getJson(`${REE}/generacion/estructura-generacion?${q}`),
-      getJson(`${REE}/generacion/no-renovables-detalle-emisiones-CO2?${q}`),
-    ]);
+    let gen: any, em: any;
+    try {
+      [gen, em] = await Promise.all([
+        getJson(`${REE}/generacion/estructura-generacion?${q}`),
+        getJson(`${REE}/generacion/no-renovables-detalle-emisiones-CO2?${q}`),
+      ]);
+    } catch (e) {
+      // Red Electrica publishes the daily mix a few days late and answers HTTP 502 "no data" until then.
+      // Not an error: the app uses the average of the last 14 published days for these days (view daily_inputs).
+      if (String(e).includes("HTTP 502") && from >= addDays(yesterday, -14)) return `${n} (Red Electrica has not published ${from} yet)`;
+      throw e;
+    }
     const g = series(gen, (it) => /generaci[oó]n total|total generation/i.test(it.type ?? it.attributes?.title ?? ""));
     const gAll = g.size ? g : series(gen, (it) => !it.attributes?.composite);
     const e = series(em, (it) => /total tco2/i.test(it.type ?? ""));
@@ -138,7 +146,7 @@ async function ships() {
   const buf = new Uint8Array(await r.arrayBuffer());
   let txt: string;
   try { txt = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { txt = new TextDecoder("iso-8859-1").decode(buf); }
-  const rows = parseCsv(txt.replace(/^﻿/, ""));
+  const rows = parseCsv(txt.replace(/^\uFEFF/, ""));
   if (!rows.length) return 0;
   const cols = Object.keys(rows[0]);
   const find = (...re: RegExp[]) => cols.find((c) => re.some((x) => x.test(c)));

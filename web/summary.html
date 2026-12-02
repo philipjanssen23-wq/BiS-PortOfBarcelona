@@ -198,7 +198,7 @@ async function loadYear(y){
 function runYear(y, last){
   const months = Array.from({length: 12}, () => ({ arrivals: 0, elig: 0, eligConn: 0, mwh: 0, need: 0, fuelT: 0, co2: 0, co2Base: 0, nox: 0, noxBase: 0, so2: 0, so2Base: 0, pm: 0, pmBase: 0, costShore: 0, costFuel: 0, costEts: 0, fuelBase: 0, peak: 0, gridDays: 0, days: 0, cruiseDays: 0 }));
   const reasons = {}, track = M.callTracker();
-  let d = `${y}-01-01`;
+  let d = `${y}-01-01`, fz = new Map();   // ships staying overnight keep the decision of the day they were connected
   while (d <= last) {
     const start = M.localMidnight(d), s0 = start.getTime(), e0 = s0 + 864e5;
     const calls = cache.calls.filter(c => Date.parse(c.eta) < e0 && Date.parse(c.etd) > s0);
@@ -206,7 +206,8 @@ function runYear(y, last){
     mo.days++;
     if (calls.length) {
       const D = { day: d, start, calls, ref: cache.ref, ...M.dayInputs(cache.inputs[d]) };
-      const { m } = M.simulateDay(D, S);
+      const { m, res } = M.simulateDay(D, S, fz);
+      fz = new Map(); res.forEach(c => { if (c.lane !== null || c.reason) fz.set(c.call_id ?? c.id, c.lane !== null); });
       mo.cruiseDays++;
       mo.arrivals += m.arrivals; mo.mwh += m.mwh; mo.need += m.mwhNeed; mo.fuelT += m.fuelT;
       mo.co2 += m.co2Avoid; mo.co2Base += m.co2Base; mo.nox += m.noxAvoid; mo.noxBase += m.noxBase;
@@ -229,7 +230,8 @@ function scenarioPills(){
   $("scen").innerHTML = [
     `<span class="pill year"><b>${S.year}</b></span>`,
     `<span class="pill">Points <b>${S.points.length} (${pts})</b></span>`,
-    `<span class="pill">Serve <b>${S.layout === "fixed" ? "own terminal" : "any terminal"}</b></span>`,
+    `<span class="pill">Serve <b>${{ fixed: "own terminal", coord: "own + public", shared: "any terminal" }[S.layout]}</b></span>`,
+    `<span class="pill">Plug in <b>${S.plugIn}%</b> of equipped calls</span>`,
     `<span class="pill">Grid <b>${S.cap} MW</b></span>`,
     `<span class="pill">Ships without info equipped <b>${S.share}%</b></span>`,
     `<span class="pill">Connect <b>${S.conn} min</b></span>`,

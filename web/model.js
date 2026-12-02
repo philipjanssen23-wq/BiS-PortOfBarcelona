@@ -26,6 +26,7 @@
     priceFallback: 70,     // EUR per MWh if the day's price is missing
     minStay: 2,            // hours; FuelEU and AFIR exempt shorter stays
   };
+  const PUBLIC_TERMINALS = ["C", "D", "E"];   // open to every cruise line; G (Royal Caribbean) and H (MSC) are private terminals
   const OPS_LABEL = { fitted: "Fitted, confirmed by the cruise line", likely: "Fitted, by cruise line policy", planned: "Retrofit planned",
     no: "Not fitted", unknown: "No public information", none: "No public information" };
   const gtFromLength = L => Math.round(0.00251 * Math.pow(L, 3.1));   // fit on 20 cruise ships, median error about 12%
@@ -75,10 +76,11 @@
       note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped. Grid: 48 MW of the port's 78 MW assumed for the cruise terminals." },
   };
   // most likely settings: what the reset button restores
-  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 48, share: 65, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
+  // plugIn: share of calls by equipped ships that actually connect (crew, faults, short notice; EU AFIR target is 90% of calls)
+  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 48, share: 65, conn: 60, plugIn: 85, prio: "emis", fuelEur: 150, adderEur: 40 };
   const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share });
 
-  const KEY = "portbcn.scenario.v5";   // v5: 48 MW for cruise, 16 MW per point, terminals by cruise line
+  const KEY = "portbcn.scenario.v6";   // v6: 85% of equipped calls plug in, coordinated berths option
   function loadSettings() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && YEARS[s.year]) return { ...DEFAULTS, ...s }; } catch (e) { /* storage off */ }
     return { ...DEFAULTS, points: [...DEFAULTS.points] };
@@ -125,6 +127,7 @@
       else if (st === "planned") ready = (r.ops_since || 9999) <= S.year;
       else if (st === "no") ready = false;
       else ready = (hash(c.imo || c.call_id || i) % 100) < S.share;
+      const plugs = (hash((Number(c.call_id) || i) * 7919 + 13) % 100) < (S.plugIn ?? 100);   // same call, same answer on every day and every page
       const readySrc = OPS_LABEL[st] + (st === "unknown" || st === "none" ? ` (assumed ${S.share}%)` : "");
       const tAt = h => D.temps[Math.max(0, Math.min(23, Math.floor(h)))] ?? 20;
       const hrs = []; for (let h = Math.floor(a); h < Math.ceil(b); h++) hrs.push(tAt(h));
@@ -134,7 +137,7 @@
       const fuel = fuelOf(c.ship), f = FUEL[fuel];
       const term = (c.terminal || "?").toUpperCase();
       const group = lineGroup(c.ship, line), home = homeTerminals(group, term);
-      return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, readySrc, opsStatus: st, opsNote: note, opsSource: r.ops_source || null,
+      return { ...c, id: i, a, b, a0, b0, stay: b0 - a0, gt, gtEst, ready, plugs, readySrc, opsStatus: st, opsNote: note, opsSource: r.ops_source || null,
         line, mrvBerth: r.mrv_co2_berth ?? null, mrvYear: r.mrv_year ?? null, avgT, kw, kwMax, kwAt, tAt, term, fuel, f,
         group, home, moved: !home.includes(term), arrivesToday: a0 >= 0 && a0 < 24, carried: a0 < 0,
         co2h: kw / 1000 * f.co2, noxh: kw / 1000 * f.nox };
@@ -144,15 +147,22 @@
   // reasons a ship cannot be connected at all, whatever the allocation
   function blocked(c) {
     if (!c.ready) return "Not equipped";
+    if (!c.plugs) return "Equipped, did not plug in";
     if (c.stay < A.minStay) return "Stay under 2 h";
     if (c.kwMax / 1000 > A.plugMw + 1e-9) return `Needs more than ${A.plugMw} MW`;
     return null;
   }
 
-  function allocate(calls, S) {
+  // which terminals' points a ship may use: own terminal (fixed), own terminal plus the public ones (coord), any (shared)
+  const canUse = (c, t, layout) => layout === "shared" || c.home.includes(t) || (layout === "coord" && PUBLIC_TERMINALS.includes(t));
+
+  // forced: Map call_id -> true/false, the decision taken on the day the connection started (ships staying overnight keep it)
+  function allocate(calls, S, forced) {
     const cw = S.conn / 60, pts = new Set(S.points);
     const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
     res.forEach(c => { c.reason = blocked(c); });
+    const cw0 = S.conn / 60;
+    if (forced) res.forEach(c => { if (!c.reason && c.a0 + cw0 < 0 && forced.get(c.call_id ?? c.id) === false) c.reason = "Not connected on arrival day"; });
     const order = res.filter(c => !c.reason);
     if (S.prio === "emis") order.sort((x, y) => (y.kw * (y.b - y.a - 2 * cw)) - (x.kw * (x.b - x.a - 2 * cw)));
     else if (S.prio === "worst") order.sort((x, y) => (x.kw * (x.b - x.a - 2 * cw)) - (y.kw * (y.b - y.a - 2 * cw)));
@@ -167,7 +177,7 @@
       const vs = Math.max(0, s), ve = Math.min(24, e);
       if (ve <= vs) { c.reason = "Connected outside this day"; continue; }
       const free = l => l.use.every(u => e <= u.s || s >= u.e);
-      const cand = S.layout === "shared" ? lanes : lanes.filter(l => c.home.includes(l.term));
+      const cand = lanes.filter(l => canUse(c, l.term, S.layout)).sort((x, y) => c.home.includes(y.term) - c.home.includes(x.term));   // own terminal first
       if (!cand.length) { c.reason = `No point at terminal ${c.home.join(" or ")}`; continue; }
       const lane = cand.find(free);
       if (!lane) { c.reason = cand.length > 1 ? "All points busy" : "Point busy with another ship"; continue; }
@@ -222,9 +232,9 @@
     return m;
   }
 
-  function simulateDay(D, S) {
+  function simulateDay(D, S, forced) {
     const calls = prepare(D, S);
-    const { res, load, lanes } = allocate(calls, S);
+    const { res, load, lanes } = allocate(calls, S, forced);
     return { res, load, lanes, m: metrics(res, load, D, S) };
   }
 
@@ -233,7 +243,7 @@
      best:  the set that puts the most energy on shore power.
      worst: the set with the least energy among sets that leave no point idle while an equipped ship waits for it
             (nobody is turned away from a free point, but nobody plans who gets which point). */
-  function optimizeDay(D, S, mode) {
+  function optimizeDay(D, S, mode, forced) {
     const calls = prepare(D, S);
     const cw = S.conn / 60, pts = new Set(S.points);
     const lanesT = FUTURE_TERMINALS.filter(t => pts.has(t));
@@ -243,16 +253,18 @@
     for (const c of res) {
       if (c.reason) continue;
       const s = c.a0 + cw, e = c.b0 - cw;
+      const fz = s < 0 && forced ? forced.get(c.call_id ?? c.id) : undefined;   // connection started yesterday: keep yesterday's decision
+      if (fz === false) { c.reason = "Not connected on arrival day"; continue; }
       if (e - s <= 0) { c.reason = "Stay too short"; continue; }
       const vs = Math.max(0, s), ve = Math.min(24, e);
       if (ve <= vs) { c.reason = "Connected outside this day"; continue; }
       const allowed = [];
-      lanesT.forEach((t, i) => { if (S.layout === "shared" || c.home.includes(t)) allowed.push(i); });
+      lanesT.forEach((t, i) => { if (canUse(c, t, S.layout)) allowed.push(i); });
       if (!allowed.length) { c.reason = `No point at terminal ${c.home.join(" or ")}`; continue; }
       const si = Math.floor(vs * 4), ei = Math.ceil(ve * 4), slots = [];
       let w = 0;
       for (let k = si; k < ei; k++) { const mw = c.kwAt(c.tAt(k / 4)) / 1000; slots.push(mw); w += mw * 0.25; }
-      cand.push({ c, s, e, si, slots, w, allowed, peak: Math.max(...slots) });
+      cand.push({ c, s, e, si, slots, w, allowed, peak: Math.max(...slots), must: fz === true });
     }
     cand.sort((x, y) => x.s - y.s);
     const n = cand.length;
@@ -284,6 +296,7 @@
       return lanes;
     }
     let pick = 0, exact = n <= 15;
+    let mustMask = 0; cand.forEach((x, i) => { if (x.must) mustMask |= 1 << i; });
     if (n && exact) {
       const N = 1 << n, feas = new Uint8Array(N), wt = new Float64Array(N);
       for (let m = 1; m < N; m++) { const low = m & -m; wt[m] = wt[m ^ low] + cand[31 - Math.clz32(low)].w; }
@@ -294,17 +307,18 @@
         for (let r = m; r && ok; r &= r - 1) if (!feas[m ^ (r & -r)]) ok = 0;
         feas[m] = ok && assign(m) ? 1 : 0;
       }
+      if (mustMask && !feas[mustMask]) mustMask = 0;        // cannot keep all overnight ships (rare): decide freely
       let bestW = mode === "best" ? -1 : Infinity;
       for (let m = 0; m < N; m++) {
-        if (!feas[m]) continue;
+        if (!feas[m] || (m & mustMask) !== mustMask) continue;
         if (mode === "best") { if (wt[m] > bestW + 1e-9) { bestW = wt[m]; pick = m; } continue; }
         let maximal = true;
-        for (let j = 0; j < n && maximal; j++) if (!(m >> j & 1) && feas[m | 1 << j]) maximal = false;
+        for (let j = 0; j < n && maximal; j++) if (!(m >> j & 1) && feas[m | 1 << j]) maximal = false;   // supersets keep mustMask
         if (maximal && wt[m] < bestW - 1e-9) { bestW = wt[m]; pick = m; }
       }
     }
     if (n && !exact) {
-      const g = allocate(calls, { ...S, prio: mode === "best" ? "emis" : "worst" });
+      const g = allocate(calls, { ...S, prio: mode === "best" ? "emis" : "worst" }, forced);
       return { res: g.res, load: g.load, lanes: g.lanes, m: metrics(g.res, g.load, D, S), exact: false, n };
     }
     const lanesOut = assign(pick) || [];
@@ -333,6 +347,6 @@
     };
   }
 
-  window.PBModel = { optimizeDay, lineGroup, homeTerminals, GROUP_LABEL, A, FUEL, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
+  window.PBModel = { optimizeDay, canUse, PUBLIC_TERMINALS, lineGroup, homeTerminals, GROUP_LABEL, A, FUEL, OPS_LABEL, YEARS, DEFAULTS, FUTURE_TERMINALS, forYear, loadSettings, saveSettings, isDefault,
     gtFromLength, hash, localMidnight, dayLabel, addDays, dayInputs, prepare, allocate, metrics, simulateDay, callTracker, fuelOf, opsOf, tz };
 })();
