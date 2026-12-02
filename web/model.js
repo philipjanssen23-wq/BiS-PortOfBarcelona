@@ -21,7 +21,7 @@
     so2Fuel: FUEL.MGO.so2, // kg SO2 per MWh (gasoil with 0.1% sulphur: 2 x 0.001 x 0.215 t per MWh)
     pmFuel: FUEL.MGO.pm,   // kg particulate matter per MWh (assumption, to verify)
     etsEur: 80,            // EUR per t CO2e, EU ETS; emissions at berth in EU ports are fully covered from 2026
-    plugMw: 13,            // MW one connection point can supply: Terminal H is designed for 16 MVA, about 13 MW at a power factor of 0.8
+    plugMw: 16,            // most one connection point can supply (Terminal H is designed for 16 MVA)
     gridCo2Fallback: 0.10, // t CO2 per MWh if the day's grid value is missing
     priceFallback: 70,     // EUR per MWh if the day's price is missing
     minStay: 2,            // hours; FuelEU and AFIR exempt shorter stays
@@ -69,16 +69,16 @@
     return ["C", "D", "E"].includes(hist) ? [hist] : ["C"];
   }
   const YEARS = {
-    2028: { points: ["G", "H"], cap: 45, share: 65,
-      note: "The two connection points with a signed contract: H (MSC, in service 2027) and G (Royal Caribbean). Ships without public information: 65% assumed fitted (CLIA: 61% of member ships today, 86% by 2028). Grid: 45 MW of the port's 78 MW assumed for the cruise terminals." },
-    2030: { points: ["C", "D", "E", "G", "H"], cap: 45, share: 100,
-      note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped. Grid: 45 MW of the port's 78 MW assumed for the cruise terminals." },
+    2028: { points: ["G", "H"], cap: 48, share: 65,
+      note: "The two connection points with a signed contract: H (MSC, in service 2027) and G (Royal Caribbean). Ships without public information: 65% assumed fitted (CLIA: 61% of member ships today, 86% by 2028). Grid: 48 MW of the port's 78 MW assumed for the cruise terminals." },
+    2030: { points: ["C", "D", "E", "G", "H"], cap: 48, share: 100,
+      note: "Five connection points, one per cruise terminal. FuelEU Maritime requires ships to use shore power at berth from 2030, so all ships are assumed equipped. Grid: 48 MW of the port's 78 MW assumed for the cruise terminals." },
   };
   // most likely settings: what the reset button restores
-  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 45, share: 65, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
+  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "fixed", cap: 48, share: 65, conn: 60, prio: "emis", fuelEur: 150, adderEur: 40 };
   const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share });
 
-  const KEY = "portbcn.scenario.v4";   // v4: 45 MW for cruise, 13 MW per point, terminals by cruise line
+  const KEY = "portbcn.scenario.v5";   // v5: 48 MW for cruise, 16 MW per point, terminals by cruise line
   function loadSettings() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && YEARS[s.year]) return { ...DEFAULTS, ...s }; } catch (e) { /* storage off */ }
     return { ...DEFAULTS, points: [...DEFAULTS.points] };
