@@ -158,11 +158,16 @@
   // which terminals' points a ship may use: own terminal (fixed), own terminal plus the public ones (coord), any (shared)
   const canUse = (c, t, layout) => layout === "shared" || c.home.includes(t) || (layout === "coord" && PUBLIC_TERMINALS.includes(t));
 
+  // an equipped ship with no plug it may use is reported as "no point at terminal", not as "did not plug in"
+  function noPlugFirst(res, terms, S) {
+    res.forEach(c => { if (c.reason === "Equipped, did not plug in" && !terms.some(t => canUse(c, t, S.layout))) c.reason = `No point at terminal ${c.home.join(" or ")}`; });
+  }
   // forced: Map call_id -> true/false, the decision taken on the day the connection started (ships staying overnight keep it)
   function allocate(calls, S, forced) {
     const cw = S.conn / 60, pts = new Set(S.points);
     const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
     res.forEach(c => { c.reason = blocked(c); });
+    noPlugFirst(res, FUTURE_TERMINALS.filter(t => pts.has(t)), S);
     const cw0 = S.conn / 60;
     if (forced) res.forEach(c => { if (!c.reason && c.a0 + cw0 < 0 && forced.get(c.call_id ?? c.id) === false) c.reason = "Not connected on arrival day"; });
     const order = res.filter(c => !c.reason);
@@ -251,6 +256,7 @@
     const lanesT = FUTURE_TERMINALS.filter(t => pts.has(t));
     const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
     res.forEach(c => { c.reason = blocked(c); });
+    noPlugFirst(res, lanesT, S);
     const cand = [];
     for (const c of res) {
       if (c.reason) continue;
