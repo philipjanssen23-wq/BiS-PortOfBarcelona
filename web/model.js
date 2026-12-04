@@ -80,11 +80,12 @@
   // most likely with the tool in place: the port coordinates berths (own terminal plus the public ones) and books plug slots (40 min to connect)
   // conn / disc: minutes to connect and to disconnect. Port of Barcelona Shorepower Dept. (reply of 2 Dec 2026): Grimaldi terminal
   // about 30 min to connect and 15 min to disconnect; BEST terminal about 90 and 60 min. We assume 30 min each way with booked slots.
-  // green: plugs supplied with renewable power, so grid CO2 counts as zero (the Port's renewable contract for its plugs ran to 31 Aug 2026).
-  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "coord", cap: 48, share: 65, conn: 30, disc: 30, green: true, plugIn: 85, prio: "emis", fuelEur: 150, adderEur: 40 };
+  // green: option, plugs supplied with renewable power so grid CO2 counts as zero (the Port's renewable contract for its plugs ran to 31 Aug 2026).
+  // Default off: CO2 avoided is net of the day's grid CO2 (Red Electrica).
+  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "coord", cap: 48, share: 65, conn: 30, disc: 30, green: false, plugIn: 85, prio: "emis", fuelEur: 150, adderEur: 40 };
   const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share, plugIn: YEARS[y].plugIn });
 
-  const KEY = "portbcn.scenario.v9";   // v9: 30 min to connect and 30 to disconnect, renewable power option
+  const KEY = "portbcn.scenario.v10";  // v10: 30 min to connect and 30 to disconnect, grid mix by default (renewable power as an option)
   function loadSettings() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && YEARS[s.year]) return { ...DEFAULTS, ...s }; } catch (e) { /* storage off */ }
     return { ...DEFAULTS, points: [...DEFAULTS.points] };

@@ -162,7 +162,7 @@
 
   <section class="panel scenario">
     <div class="ph"><h2>Scenario: what we assume for the simulated year</h2><span class="sub">The day you pick at the top provides the real ship traffic and weather.</span>
-      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 2 contracted points (G, H), own + public terminals, 48 MW, 65% of ships without public info equipped, 30 min to connect and 30 to disconnect, renewable power"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
+      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 2 contracted points (G, H), own + public terminals, 48 MW, 65% of ships without public info equipped, 30 min to connect and 30 to disconnect, grid mix for the plugs"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
     <div class="scn">
       <div class="scn-year">
         <span class="k">Year</span>
@@ -209,7 +209,7 @@
         </div>
         <div class="ctl">
           <label>Power for the plugs</label>
-          <div class="seg" id="green"><button data-g="1" class="on">Renewable</button><button data-g="0">Grid mix</button></div>
+          <div class="seg" id="green"><button data-g="0" class="on">Grid mix</button><button data-g="1">Renewable</button></div>
           <div class="hint">Renewable: electricity counts as zero CO₂. Grid mix: the day's CO₂ intensity of the Spanish grid (Red Eléctrica) is subtracted.</div>
         </div>
         <div class="ctl">
