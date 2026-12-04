@@ -78,10 +78,13 @@
   // most likely settings: what the reset button restores
   // plugIn: share of calls by equipped ships that actually connect (crew, faults, short notice; EU AFIR target is 90% of calls)
   // most likely with the tool in place: the port coordinates berths (own terminal plus the public ones) and books plug slots (40 min to connect)
-  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "coord", cap: 48, share: 65, conn: 40, plugIn: 85, prio: "emis", fuelEur: 150, adderEur: 40 };
+  // conn / disc: minutes to connect and to disconnect. Port of Barcelona Shorepower Dept. (reply of 2 Dec 2026): Grimaldi terminal
+  // about 30 min to connect and 15 min to disconnect; BEST terminal about 90 and 60 min. We assume 30 min each way with booked slots.
+  // green: plugs supplied with renewable power, so grid CO2 counts as zero (the Port's renewable contract for its plugs ran to 31 Aug 2026).
+  const DEFAULTS = { year: 2028, points: YEARS[2028].points, layout: "coord", cap: 48, share: 65, conn: 30, disc: 30, green: true, plugIn: 85, prio: "emis", fuelEur: 150, adderEur: 40 };
   const forYear = y => ({ ...DEFAULTS, year: y, points: [...YEARS[y].points], cap: YEARS[y].cap, share: YEARS[y].share, plugIn: YEARS[y].plugIn });
 
-  const KEY = "portbcn.scenario.v7";   // v6: 85% of equipped calls plug in, coordinated berths option
+  const KEY = "portbcn.scenario.v9";   // v9: 30 min to connect and 30 to disconnect, renewable power option
   function loadSettings() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && YEARS[s.year]) return { ...DEFAULTS, ...s }; } catch (e) { /* storage off */ }
     return { ...DEFAULTS, points: [...DEFAULTS.points] };
@@ -164,22 +167,22 @@
   }
   // forced: Map call_id -> true/false, the decision taken on the day the connection started (ships staying overnight keep it)
   function allocate(calls, S, forced) {
-    const cw = S.conn / 60, pts = new Set(S.points);
+    const cw = S.conn / 60, cwOff = (S.disc ?? S.conn) / 60, pts = new Set(S.points);
     const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
     res.forEach(c => { c.reason = blocked(c); });
     noPlugFirst(res, FUTURE_TERMINALS.filter(t => pts.has(t)), S);
     const cw0 = S.conn / 60;
     if (forced) res.forEach(c => { if (!c.reason && c.a0 + cw0 < 0 && forced.get(c.call_id ?? c.id) === false) c.reason = "Not connected on arrival day"; });
     const order = res.filter(c => !c.reason);
-    if (S.prio === "emis") order.sort((x, y) => (y.kw * (y.b - y.a - 2 * cw)) - (x.kw * (x.b - x.a - 2 * cw)));
-    else if (S.prio === "worst") order.sort((x, y) => (x.kw * (x.b - x.a - 2 * cw)) - (y.kw * (y.b - y.a - 2 * cw)));
+    if (S.prio === "emis") order.sort((x, y) => (y.kw * (y.b - y.a - cw - cwOff)) - (x.kw * (x.b - x.a - cw - cwOff)));
+    else if (S.prio === "worst") order.sort((x, y) => (x.kw * (x.b - x.a - cw - cwOff)) - (y.kw * (y.b - y.a - cw - cwOff)));
     else order.sort((x, y) => x.a0 - y.a0);
     if (S.layout === "fixed") order.sort((x, y) => x.moved - y.moved);          // own-terminal ships first
     order.sort((x, y) => y.carried - x.carried);                               // ships already at berth since yesterday keep their point
     const lanes = FUTURE_TERMINALS.filter(t => pts.has(t)).map(t => ({ term: t, use: [] }));
     const load = new Array(96).fill(0);
     for (const c of order) {
-      const s = c.a0 + cw, e = c.b0 - cw;
+      const s = c.a0 + cw, e = c.b0 - cwOff;
       if (e - s <= 0) { c.reason = "Stay too short"; continue; }
       const vs = Math.max(0, s), ve = Math.min(24, e);
       if (ve <= vs) { c.reason = "Connected outside this day"; continue; }
@@ -200,10 +203,11 @@
 
   // energy and emissions for the part of each stay that falls on this day
   function metrics(res, load, D, S) {
-    const gridCo2 = D.gridCo2 ?? A.gridCo2Fallback;
+    const gridReal = D.gridCo2 ?? A.gridCo2Fallback;
+    const gridCo2 = S.green ? 0 : gridReal;                                // renewable power: no CO2 counted for the electricity
     const m = { calls: res.length, ready: 0, connected: 0, arrivals: 0, arrivalsConnected: 0, eligibleAtBerth: 0, eligibleIds: [], connIds: [],
       mwh: 0, mwhNeed: 0, berthH: 0, elecH: 0, fuelT: 0, co2Base: 0, co2Avoid: 0, noxBase: 0, noxAvoid: 0, so2Base: 0, so2Avoid: 0, pmBase: 0, pmAvoid: 0,
-      costShore: 0, costFuel: 0, costEts: 0, fuelCostBase: 0, lngCalls: 0, peak: Math.max(0, ...load), gridHit: false, reasons: {}, gridCo2 };
+      costShore: 0, costFuel: 0, costEts: 0, fuelCostBase: 0, lngCalls: 0, peak: Math.max(0, ...load), gridHit: false, reasons: {}, gridCo2: gridReal, gridCo2Used: gridCo2 };
     res.forEach(c => {
       const f = c.f, id = c.call_id ?? c.id;
       if (c.ready) m.ready++;
@@ -230,7 +234,7 @@
         }
         m.mwh += e; m.fuelT += e * f.t;
         m.costFuel += e * S.fuelEur * f.cost; m.costEts += e * f.co2 * A.etsEur;
-        m.co2Avoid += e * (f.co2 - gridCo2);                              // t CO2e, net of grid CO2
+        m.co2Avoid += e * (f.co2 - gridCo2);                              // t CO2e, net of grid CO2 (zero with renewable power)
         m.noxAvoid += e * f.nox; m.so2Avoid += e * f.so2; m.pmAvoid += e * f.pm;   // kg
         m.elecH += ve - vs;
       }
@@ -252,7 +256,7 @@
             (nobody is turned away from a free point, but nobody plans who gets which point). */
   function optimizeDay(D, S, mode, forced) {
     const calls = prepare(D, S);
-    const cw = S.conn / 60, pts = new Set(S.points);
+    const cw = S.conn / 60, cwOff = (S.disc ?? S.conn) / 60, pts = new Set(S.points);
     const lanesT = FUTURE_TERMINALS.filter(t => pts.has(t));
     const res = calls.map(c => ({ ...c, lane: null, s: null, e: null, reason: null }));
     res.forEach(c => { c.reason = blocked(c); });
@@ -260,7 +264,7 @@
     const cand = [];
     for (const c of res) {
       if (c.reason) continue;
-      const s = c.a0 + cw, e = c.b0 - cw;
+      const s = c.a0 + cw, e = c.b0 - cwOff;
       const fz = s < 0 && forced ? forced.get(c.call_id ?? c.id) : undefined;   // connection started yesterday: keep yesterday's decision
       if (fz === false) { c.reason = "Not connected on arrival day"; continue; }
       if (e - s <= 0) { c.reason = "Stay too short"; continue; }

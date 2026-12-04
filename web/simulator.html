@@ -162,7 +162,7 @@
 
   <section class="panel scenario">
     <div class="ph"><h2>Scenario: what we assume for the simulated year</h2><span class="sub">The day you pick at the top provides the real ship traffic and weather.</span>
-      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 2 contracted points (G, H), own terminal, 48 MW, 65% of ships without public info equipped"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
+      <button class="reset" id="reset" title="Back to the most likely settings: 2028, 2 contracted points (G, H), own + public terminals, 48 MW, 65% of ships without public info equipped, 30 min to connect and 30 to disconnect, renewable power"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button></div>
     <div class="scn">
       <div class="scn-year">
         <span class="k">Year</span>
@@ -197,14 +197,20 @@
           <div class="hint">Ships whose cruise line confirms a shore power plug always count as equipped. This share only applies to ships we found no information on.</div>
         </div>
         <div class="ctl">
-          <label>Connect and disconnect <b id="connV">60 min</b></label>
-          <input type="range" id="conn" min="30" max="120" step="5" value="60">
-          <div class="hint">60 min is typical today; 40 min with a trained crew and booked slots.</div>
+          <label>Connect <b id="connV">30 min</b> and disconnect <b id="discV">30 min</b></label>
+          <input type="range" id="conn" min="15" max="120" step="5" value="30" aria-label="Minutes to connect">
+          <input type="range" id="disc" min="10" max="90" step="5" value="30" aria-label="Minutes to disconnect">
+          <div class="hint">Port of Barcelona (Dec 2026): about 30 min to connect and 15 min to disconnect at the Grimaldi terminal, 90 and 60 min at the BEST terminal. We assume 30 min each way with booked slots.</div>
         </div>
         <div class="ctl">
           <label>Equipped calls that actually plug in <b id="plugInV"></b></label>
           <input type="range" id="plugIn" min="50" max="100" step="5">
           <div class="hint">Crew, faults or short notice: not every equipped ship connects every time. EU AFIR target: 90% of calls.</div>
+        </div>
+        <div class="ctl">
+          <label>Power for the plugs</label>
+          <div class="seg" id="green"><button data-g="1" class="on">Renewable</button><button data-g="0">Grid mix</button></div>
+          <div class="hint">Renewable: electricity counts as zero CO₂. Grid mix: the day's CO₂ intensity of the Spanish grid (Red Eléctrica) is subtracted.</div>
         </div>
         <div class="ctl">
           <label>Costs per MWh</label>
@@ -329,6 +335,8 @@ function syncPanel(){
   $("capV").textContent = S.cap + " MW"; $("cap").value = S.cap;
   $("shareV").textContent = S.share + "%"; $("share").value = S.share;
   $("connV").textContent = S.conn + " min"; $("conn").value = S.conn;
+  $("discV").textContent = S.disc + " min"; $("disc").value = S.disc;
+  [...$("green").children].forEach(b => b.classList.toggle("on", (b.dataset.g === "1") === !!S.green));
   $("plugInV").textContent = S.plugIn + "%"; $("plugIn").value = S.plugIn;
   const pts = new Set(S.points);
   $("ptsV").textContent = pts.size + (pts.size === 1 ? " point" : " points");
@@ -492,13 +500,13 @@ function notes(gridCo2){
   if (!data.tempsKnown) miss.push("temperature (20 °C assumed)");
   if (data.gridCo2 == null) miss.push(`grid CO₂ (${A.gridCo2Fallback} t per MWh assumed)`);
   if (!data.pricesKnown) miss.push("electricity prices (70 EUR per MWh assumed)");
-  $("notes").innerHTML = `<b>Data.</b> Cruise calls from Port of Barcelona open data. Hourly temperature from Open-Meteo. Grid CO₂ intensity for this day: ${gridCo2.toFixed(3)} t per MWh, and hourly spot prices, from Red Eléctrica.${miss.length ? " Missing for this day: " + miss.join(", ") + "." : ""}<br>
-  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board on marine gasoil: ${A.fuel.MGO.co2} t CO₂ and ${A.fuel.MGO.nox} kg NOx per MWh; LNG ships: ${A.fuel.LNG.co2} t CO₂e (including methane slip) and ${A.fuel.LNG.nox} kg NOx per MWh. Fuel cost €${S.fuelEur} per MWh (LNG 30% less), EU ETS €${A.etsEur} per t CO₂. Each connection point supplies up to ${A.plugMw} MW. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: researched per ship from cruise line statements (badge next to the ship name), the scenario share only for ships without public information. From ${S.year}, ships berth by cruise line: MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C (with "own + public" any ship may also use the points at C, D and E; with "any terminal" every point can serve any ship). ${S.plugIn}% of calls by equipped ships actually plug in (the same calls on every page). Grid capacity for the cruise terminals: ${S.cap} MW of the port's 78 MW. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
+  $("notes").innerHTML = `<b>Data.</b> Cruise calls from Port of Barcelona open data. Hourly temperature from Open-Meteo. Grid CO₂ intensity for this day: ${gridCo2.toFixed(3)} t per MWh${S.green ? " (not counted: the plugs run on renewable power in this scenario)" : ", subtracted from the CO₂ avoided"}, and hourly spot prices, from Red Eléctrica.${miss.length ? " Missing for this day: " + miss.join(", ") + "." : ""}<br>
+  <b>Assumptions.</b> Demand ${A.kwPerGt} kW per GT at 20 °C, plus ${A.tempSlope * 100}% per °C above. GT from the ship register when known, otherwise estimated from length (marked est). On board on marine gasoil: ${A.fuel.MGO.co2} t CO₂ and ${A.fuel.MGO.nox} kg NOx per MWh; LNG ships: ${A.fuel.LNG.co2} t CO₂e (including methane slip) and ${A.fuel.LNG.nox} kg NOx per MWh. Fuel cost €${S.fuelEur} per MWh (LNG 30% less), EU ETS €${A.etsEur} per t CO₂. Each connection point supplies up to ${A.plugMw} MW. Shore power cost: spot price plus €${S.adderEur} per MWh for network charges. Equipped: researched per ship from cruise line statements (badge next to the ship name), the scenario share only for ships without public information. From ${S.year}, ships berth by cruise line: MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C (with "own + public" any ship may also use the points at C, D and E; with "any terminal" every point can serve any ship). ${S.plugIn}% of calls by equipped ships actually plug in (the same calls on every page). Grid capacity for the cruise terminals: ${S.cap} MW of the port's 78 MW. Connecting takes ${S.conn} min and disconnecting ${S.disc} min. Stays under ${A.minStay} h are exempt, as in FuelEU.`;
 }
 
 /* ---------- controls ---------- */
 const segWire = (id, attr, fn) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; [...$(id).children].forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset[attr]); };
-$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S = { ...M.forYear(+b.dataset.y), layout: S.layout, prio: S.prio, conn: S.conn, fuelEur: S.fuelEur, adderEur: S.adderEur }; selected = null; save(); render(); };
+$("years").onclick = e => { const b = e.target.closest("button"); if (!b) return; S = { ...M.forYear(+b.dataset.y), layout: S.layout, prio: S.prio, conn: S.conn, disc: S.disc, green: S.green, fuelEur: S.fuelEur, adderEur: S.adderEur }; selected = null; save(); render(); };
 $("pts").onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t; const p = new Set(S.points); p.has(t) ? p.delete(t) : p.add(t); S.points = [...p]; save(); render(); };
 segWire("layout", "l", v => { S.layout = v; save(); render(); });
 segWire("prio", "p", v => { S.prio = v; save(); render(); });
@@ -506,6 +514,8 @@ segWire("filter", "f", v => { filt = v; render(); });
 segWire("preset", "p", v => { selected = null; loadDay(presetDay(v)); });
 $("cap").oninput = e => { S.cap = +e.target.value; save(); render(); };
 $("conn").oninput = e => { S.conn = +e.target.value; save(); render(); };
+$("disc").oninput = e => { S.disc = +e.target.value; save(); render(); };
+$("green").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.green = b.dataset.g === "1"; save(); render(); };
 $("plugIn").oninput = e => { S.plugIn = +e.target.value; save(); render(); };
 $("share").oninput = e => { S.share = +e.target.value; save(); render(); };
 $("fuelEur").onchange = e => { S.fuelEur = Math.max(0, +e.target.value || 0); save(); render(); };

@@ -172,14 +172,14 @@
       <div class="tools"><button class="btn" id="reset" title="Back to the most likely settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Reset to most likely</button>
       <a class="btn" href="/simulator">Change in simulator</a></div></div>
     <div class="defs">
-      <div class="wo"><div class="tag">Without the tool</div><b>Today's way of working.</b> Each ship only uses the plug at its own terminal, connecting takes 60 min, and nobody plans who gets a plug: a ship that finds a free plug takes it. We count the worst order this can produce on each day.</div>
-      <div class="wi"><div class="tag">With the tool</div><b>The port plans plugs and berths every day.</b> The tool knows arrivals, stays, power needs and the grid limit, may send a ship to a free plug at the public terminals C, D and E (G and H stay private), books plug slots so connecting takes <span id="connTxt">40</span> min, and picks the plan with the most energy on shore power.</div>
+      <div class="wo"><div class="tag">Without the tool</div><b>Today's way of working.</b> Each ship only uses the plug at its own terminal, connecting takes 60 min and disconnecting 60 min, and nobody plans who gets a plug: a ship that finds a free plug takes it. We count the worst order this can produce on each day.</div>
+      <div class="wi"><div class="tag">With the tool</div><b>The port plans plugs and berths every day.</b> The tool knows arrivals, stays, power needs and the grid limit, may send a ship to a free plug at the public terminals C, D and E (G and H stay private), books plug slots so connecting takes <span id="connTxt">30</span> min and disconnecting <span id="discTxt">30</span> min, and picks the plan with the most energy on shore power.</div>
     </div>
     <div class="scenrow"><span class="slab">Scenario</span><div class="scen" id="scen"></div></div>
     <div class="quick">
       <span class="slab">Try</span>
       <span>Grid for cruise</span><div class="seg" id="qcap"><button data-v="48">48 MW, base</button><button data-v="36">36 MW, tight</button></div>
-      <span>Connecting with the tool</span><div class="seg" id="qconn"><button data-v="40">40 min, booked slots</button><button data-v="60">60 min, as today</button></div>
+      <span>Connecting with the tool</span><div class="seg" id="qconn"><button data-v="30" data-d="30">30 + 30 min, booked slots</button><button data-v="60" data-d="60">60 + 60 min, as today</button></div>
     </div>
   </section>
 
@@ -263,7 +263,7 @@ const blank = () => Object.fromEntries(KEYS.map(k => [k, 0]).concat([["peak", 0]
 async function runYear(y, last, id){
   const showCo = false, SIDES = showCo ? ["wo", "wi", "co"] : ["wo", "wi"];
   const Sco = { ...S, layout: "coord" };
-  const Swo = { ...S, layout: "fixed", conn: Math.max(60, S.conn) };   // without the tool: own terminal only, connecting as today
+  const Swo = { ...S, layout: "fixed", conn: Math.max(60, S.conn), disc: Math.max(60, S.disc) };   // without the tool: own terminal only, connecting as today
   const months = Array.from({length: 12}, () => ({ wo: blank(), wi: blank(), co: blank(), days: 0, need: 0, co2Base: 0 }));
   // decision per call on the day its connection starts; ships staying overnight keep it (separately for each side)
   const fz = { wo: new Map(), wi: new Map(), co: new Map() };
@@ -314,15 +314,16 @@ function scenarioPills(){
     `<span class="pill">Serve <b>${{ fixed: "own terminal", coord: "own + public", shared: "any terminal" }[S.layout]}</b></span>`,
     `<span class="pill">Grid <b>${S.cap} MW</b></span>`,
     `<span class="pill">Ships without info equipped <b>${S.share}%</b></span>`,
-    `<span class="pill">Connect <b>${S.conn} min</b></span>`,
+    `<span class="pill">Connect <b>${S.conn} min</b>, disconnect <b>${S.disc} min</b></span>`,
+    `<span class="pill">Power <b>${S.green ? "renewable" : "grid mix"}</b></span>`,
     `<span class="pill">Plug in <b>${S.plugIn}%</b> of equipped calls</span>`,
     `<span class="pill">Fuel <b>€${S.fuelEur}</b> per MWh</span>`,
     `<span class="pill">Grid fees <b>€${S.adderEur}</b> per MWh</span>`,
   ].join("");
   $("reset").disabled = M.isDefault(S);
   [...$("qcap").children].forEach(b => b.classList.toggle("on", +b.dataset.v === S.cap));
-  [...$("qconn").children].forEach(b => b.classList.toggle("on", +b.dataset.v === S.conn));
-  $("connTxt").textContent = S.conn;
+  [...$("qconn").children].forEach(b => b.classList.toggle("on", +b.dataset.v === S.conn && +b.dataset.d === S.disc));
+  $("connTxt").textContent = S.conn; $("discTxt").textContent = S.disc;
 }
 const pctCh = (wo, wi) => wo > 0 ? (wi - wo) / wo * 100 : (wi > 0 ? Infinity : 0);
 function change(wo, wi, lowerIsBetter){
@@ -360,7 +361,7 @@ async function render(){
     ["Cruise calls on shore power", "calls of 2 h or more (EU definition)", x => x.arrConn, n0, " calls", false, (x, p) => `${n0(x.arrConn)} (${Math.round(p)}%)`],
     ["Ship days on shore power", "a ship connected on a given day", x => x.connected, n0, "", false],
     ["Energy from shore power", `of ${n0(T.need)} MWh ships need at berth`, x => x.mwh, n0, " MWh", false],
-    ["CO₂ avoided", "net of the grid's CO₂", x => x.co2, n0, " t", false],
+    ["CO₂ avoided", S.green ? "renewable power for the plugs" : "net of the grid's CO₂", x => x.co2, n0, " t", false],
     ["NOx avoided", "local air pollution", x => x.nox / 1000, n1, " t", false],
     ["SO₂ avoided", "", x => x.so2, n0, " kg", false],
     ["Particles avoided", "PM, estimate", x => x.pm, n0, " kg", false],
@@ -411,7 +412,7 @@ async function render(){
     tile("NOx avoided", pc(wo.nox, wi.nox), `${n1(wi.nox / 1000)} t instead of ${n1(wo.nox / 1000)} t, the pollutant that harms air in the city`),
   ].join("");
 
-  $("notes").innerHTML = `<b>How this is computed.</b> Each day of ${y} is simulated twice with the same ships, weather, prices, plugs and the same ${S.plugIn}% of equipped calls that actually plug in. Without the tool: each ship may only use the plug at its own terminal (MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C), connecting takes ${Math.max(60, S.conn)} min at each end, and we take the worst order in which no plug stays idle while an equipped ship could use it. With the tool: ${S.layout === "coord" ? "ships may also use a free plug at the public terminals C, D and E, " : S.layout === "shared" ? "any plug may serve any ship, " : ""}connecting takes ${S.conn} min, and the tool tries every combination of ships and plugs and keeps the one with the most energy on shore power${R.inexact ? ` (on ${R.inexact} very busy days a fast rule instead)` : ""}. Both respect one ship per plug, the ${S.cap} MW grid limit, and ships staying overnight keep their plug. A port without planning would land somewhere between the two.`;
+  $("notes").innerHTML = `<b>How this is computed.</b> Each day of ${y} is simulated twice with the same ships, weather, prices, plugs and the same ${S.plugIn}% of equipped calls that actually plug in. Without the tool: each ship may only use the plug at its own terminal (MSC at H, Royal Caribbean Group at G, Carnival group at D or E, others at C), connecting takes ${Math.max(60, S.conn)} min and disconnecting ${Math.max(60, S.disc)} min, and we take the worst order in which no plug stays idle while an equipped ship could use it. With the tool: ${S.layout === "coord" ? "ships may also use a free plug at the public terminals C, D and E, " : S.layout === "shared" ? "any plug may serve any ship, " : ""}connecting takes ${S.conn} min and disconnecting ${S.disc} min, and the tool tries every combination of ships and plugs and keeps the one with the most energy on shore power${R.inexact ? ` (on ${R.inexact} very busy days a fast rule instead)` : ""}. Both respect one ship per plug, the ${S.cap} MW grid limit, and ships staying overnight keep their plug. A port without planning would land somewhere between the two.`;
 }
 
 function drawChart(months, showCo){
@@ -446,7 +447,8 @@ $("preset").onclick = e => { const b = e.target.closest("button"); if (!b) retur
 $("end").onchange = e => { if (!e.target.value) return; [...$("preset").children].forEach(x => x.classList.remove("on")); endDay = e.target.value; render(); };
 $("reset").onclick = () => { S = M.forYear(S.year); M.saveSettings(S); render(); };
 const quick = (id, key) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; S[key] = +b.dataset.v; M.saveSettings(S); render(); };
-quick("qcap", "cap"); quick("qconn", "conn");
+quick("qcap", "cap");
+$("qconn").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.conn = +b.dataset.v; S.disc = +b.dataset.d; M.saveSettings(S); render(); };
 $("more").onclick = () => { const t = document.querySelector("table.cmp"), on = !t.classList.contains("all"); t.classList.toggle("all", on); $("more").textContent = on ? "Show key numbers only" : "Show all numbers"; $("more").setAttribute("aria-expanded", on); };
 window.addEventListener("storage", () => { S = M.loadSettings(); render(); });
 let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 250); });
