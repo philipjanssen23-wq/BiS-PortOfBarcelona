@@ -6,6 +6,7 @@ status: fitted = the line names this ship as fitted or says its whole fleet is f
         unknown = no public information found
 Output: SQL upsert into ships_ref."""
 import json, sys
+import pandas as pd
 
 S = {
  "msc": "https://www.mscpressarea.com/en_US/press-releases/msc-cruises-connects-to-shore-power-in-new-york-for-the-first-time/",
