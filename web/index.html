@@ -220,7 +220,31 @@ function render(){
     div.onclick = () => focus(s);
     list.appendChild(div);
   });
-  if (!shown.length) list.innerHTML = `<div class="empty">No ships in the selected groups.</div>`;
+  if (!shown.length && !ships.length && sched.length) renderSchedule(list);
+  else if (!shown.length) list.innerHTML = `<div class="empty">No ships in the selected groups.</div>`;
+}
+
+// fallback when the AIS feed is empty: ships in port now from the Port of Barcelona schedule (no positions, so list only)
+let sched = [];
+const fmtT = d => new Date(d).toLocaleString("en-GB", {timeZone:"Europe/Madrid", weekday:"short", hour:"2-digit", minute:"2-digit"});
+function renderSchedule(list){
+  const pax = document.getElementById("pax").checked;
+  const rows = sched.filter(r => !pax || r.is_cruise || /^F\d|^(A|B|C|D|E|G|H)$/.test(r.terminal || ""));
+  const g = document.createElement("div"); g.className = "grp";
+  g.innerHTML = `<span>In port now (Port schedule)</span><span>${rows.length}</span>`;
+  list.appendChild(g);
+  rows.forEach(r => {
+    const div = document.createElement("div"); div.className = "item"; div.style.setProperty("--c", r.is_cruise ? "#0b3a5b" : "#9aa5b0");
+    const facts = [r.berth ? `berth ${esc(r.berth)}` : null, r.terminal_name ? esc(r.terminal_name) : null, r.length_m ? `${Math.round(r.length_m)} m` : null].filter(Boolean).join(", ");
+    div.innerHTML = `<div class="n">${esc(r.ship)}${r.is_cruise ? " (cruise)" : ""}</div><div class="r">until ${fmtT(r.etd)}</div><div class="m">${facts || "&nbsp;"}</div><div class="rm"></div>`;
+    list.appendChild(div);
+  });
+}
+async function loadSchedule(){
+  const now = new Date().toISOString();
+  const {data} = await sb.from("port_calls").select("call_id,ship,berth,terminal,terminal_name,etd,length_m,is_cruise,dataset")
+    .eq("dataset", "arrivals_2026").lte("eta", now).gte("etd", now).limit(300);
+  sched = (data || []).sort((a, b) => (b.is_cruise ? 1 : 0) - (a.is_cruise ? 1 : 0) || new Date(a.etd) - new Date(b.etd));
 }
 
 async function load(){
@@ -238,8 +262,14 @@ async function load(){
   live.classList.toggle("stale", stale);
   src.textContent = t ? `${stale ? "Last update" : "Live, updated"} ${t.toLocaleTimeString("en-GB", {timeZone:"Europe/Madrid", hour:"2-digit", minute:"2-digit"})}` : "Waiting for data";
   if (r && r.ok === false) { note.hidden = false; note.textContent = `Last AIS sync had a problem: ${r.message}`; }
-  else if (!ships.length) { note.hidden = false; note.textContent = "Waiting for the first AIS sync (runs every 2 minutes)…"; }
-  else note.hidden = true;
+  else if (!ships.length) {
+    await loadSchedule();
+    note.hidden = false;
+    note.textContent = t
+      ? "The free AIS feed (aisstream.io) is connected but is not receiving any ships around Barcelona right now: its receivers in the Mediterranean are not reporting. The map will fill again as soon as they come back. Meanwhile the list shows the ships in port from the Port of Barcelona schedule."
+      : "Waiting for the first AIS sync (runs every 2 minutes)…";
+  }
+  else { note.hidden = true; sched = []; }
   render();
 }
 document.getElementById("pax").onchange = render;
